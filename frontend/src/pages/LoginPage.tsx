@@ -1,0 +1,312 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AlertCircle, KeyRound, Lock, QrCode, ShieldCheck, User } from "lucide-react";
+import { ApiError, apiRequest } from "../api/client";
+import { defaultFingerprintForUser, useAuth } from "../context/AuthContext";
+
+interface EnrollmentData {
+  already_enrolled: boolean;
+  qr_code_data_uri?: string;
+  provisioning_uri?: string;
+  manual_key?: string;
+}
+
+export const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+  const {
+    setAuthenticatedSession,
+    simContext,
+    setSimContext,
+    terminatedBanner,
+    clearTerminatedBanner,
+  } = useAuth();
+
+  const [step, setStep] = useState<"credentials" | "totp">("credentials");
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("Demo@1234");
+  const [useTrustedDevice, setUseTrustedDevice] = useState(true);
+
+  const [preAuthToken, setPreAuthToken] = useState("");
+  const [mfaEnrolled, setMfaEnrolled] = useState(true);
+  const [enrollment, setEnrollment] = useState<EnrollmentData | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const activeContext = {
+    ...simContext,
+    device_fingerprint: useTrustedDevice
+      ? defaultFingerprintForUser(username.trim())
+      : "unregistered-byod-device",
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    clearTerminatedBanner();
+    setLoading(true);
+    try {
+      setSimContext(activeContext);
+      const res = await apiRequest<{
+        status: string;
+        pre_auth_token: string;
+        mfa_enrolled: boolean;
+        enrollment?: EnrollmentData;
+      }>("/api/auth/login", {
+        method: "POST",
+        simContext: activeContext,
+        body: { username: username.trim(), password },
+      });
+
+      setPreAuthToken(res.pre_auth_token);
+      setMfaEnrolled(res.mfa_enrolled);
+      setEnrollment(res.enrollment || null);
+      setStep("totp");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Login failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTotpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiRequest<{
+        access_token: string;
+        user: any;
+        session: any;
+        trust: any;
+      }>("/api/auth/totp/verify", {
+        method: "POST",
+        simContext: activeContext,
+        body: { pre_auth_token: preAuthToken, code: totpCode.trim() },
+      });
+      setAuthenticatedSession(res);
+      navigate(res.user.role === "admin" ? "/network" : "/dashboard");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "TOTP verification failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl grid md:grid-cols-5 gap-6 items-stretch">
+        {/* Left Info Panel */}
+        <div className="md:col-span-2 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-6 flex flex-col justify-between">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-4">
+              <ShieldCheck className="w-4 h-4" />
+              Policy-Driven ZTNA
+            </div>
+            <h1 className="text-2xl font-bold text-white leading-tight">
+              Zero Trust Network Access Console
+            </h1>
+            <p className="mt-2 text-sm text-slate-400">
+              “Never Trust, Always Verify.” Every request and active session is
+              evaluated continuously via RBAC, dynamic trust scoring, and RFC 6238
+              TOTP step-up authentication.
+            </p>
+          </div>
+
+          <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-2">
+            <p className="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">
+              Demo Accounts (Password: <code className="text-cyan-400">Demo@1234</code>)
+            </p>
+            <div className="grid grid-cols-2 gap-1.5 text-slate-400">
+              {["admin", "alice", "bob", "carol", "dave"].map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => {
+                    setUsername(u);
+                    setPassword("Demo@1234");
+                    setStep("credentials");
+                    setError(null);
+                  }}
+                  className="text-left px-2 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300"
+                >
+                  <span className="font-semibold text-white">{u}</span>{" "}
+                  <span className="text-slate-500">
+                    ({u === "alice" ? "emp" : u === "bob" ? "fin" : u === "dave" ? "eng" : u})
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Auth Form */}
+        <div className="md:col-span-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-6 sm:p-8 flex flex-col justify-center">
+          {terminatedBanner && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-300">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+              <div>
+                <p className="font-semibold">Session Terminated</p>
+                <p>{terminatedBanner}</p>
+              </div>
+            </div>
+          )}
+
+          {step === "credentials" ? (
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-white">Sign In</h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Step 1 of 2: Verify primary identity credentials
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">
+                  Username
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useTrustedDevice}
+                  onChange={(e) => setUseTrustedDevice(e.target.checked)}
+                  className="rounded border-slate-700 bg-slate-950 text-cyan-500"
+                />
+                Sign in from registered corporate device (
+                <code className="text-cyan-400">
+                  {defaultFingerprintForUser(username.trim())}
+                </code>
+                )
+              </label>
+
+              {error && (
+                <div className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-lg p-3">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition disabled:opacity-50"
+              >
+                {loading ? "Verifying..." : "Continue to TOTP MFA"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleTotpSubmit} className="space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                  <QrCode className="w-5 h-5 text-cyan-400" />
+                  {mfaEnrolled ? "TOTP Verification" : "First-Time TOTP Enrollment"}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Step 2 of 2: {mfaEnrolled
+                    ? "Enter the 6-digit code from your authenticator app."
+                    : "Scan the QR code below in Google Authenticator / Authy, then enter your first 6-digit code."}
+                </p>
+              </div>
+
+              {!mfaEnrolled && enrollment?.qr_code_data_uri && (
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 flex flex-col sm:flex-row items-center gap-4">
+                  <img
+                    src={enrollment.qr_code_data_uri}
+                    alt="TOTP Enrollment QR Code"
+                    className="w-36 h-36 rounded-lg bg-white p-1.5 shrink-0"
+                  />
+                  <div className="text-xs space-y-2 min-w-0">
+                    <p className="text-slate-300 font-medium">
+                      Manual Authenticator Key:
+                    </p>
+                    <code className="block break-all bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-cyan-400 font-mono">
+                      {enrollment.manual_key}
+                    </code>
+                    <p className="text-slate-500">
+                      RFC 6238 SHA-1, 30s period, ±1 step window with replay protection.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">
+                  6-Digit TOTP Code
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="000000"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono tracking-widest focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-lg p-3">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("credentials");
+                    setTotpCode("");
+                    setError(null);
+                  }}
+                  className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || totpCode.length !== 6}
+                  className="flex-1 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition disabled:opacity-50"
+                >
+                  {loading ? "Verifying Code..." : "Verify & Start ZTNA Session"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
