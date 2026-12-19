@@ -1,7 +1,7 @@
 # Policy-Driven Zero Trust Network Access (ZTNA) Framework with Continuous Authentication and Authorization
 
 > **"Never Trust, Always Verify."**  
-> Final-Year B.Tech (CSE – Cyber Security) Project — Full-Stack Continuous ZTNA Platform.
+>  B.Tech (CSE – Cyber Security) Project — Full-Stack Continuous ZTNA Platform.
 
 ---
 
