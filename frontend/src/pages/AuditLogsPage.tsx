@@ -55,7 +55,7 @@ export const AuditLogsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <FileSearch className="w-6 h-6 text-cyan-400" />
             Centralized Audit Log Viewer
           </h2>
@@ -146,7 +146,7 @@ export const AuditLogsPage: React.FC = () => {
                 <td className="py-2.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   {new Date(row.timestamp).toLocaleString()}
                 </td>
-                <td className="py-2.5 px-4 font-semibold text-white">
+                <td className="py-2.5 px-4 font-semibold text-slate-50">
                   {row.username}
                 </td>
                 <td className="py-2.5 px-4 font-mono text-cyan-300">

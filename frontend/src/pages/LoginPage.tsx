@@ -104,7 +104,7 @@ export const LoginPage: React.FC = () => {
               <ShieldCheck className="w-4 h-4" />
               Policy-Driven ZTNA
             </div>
-            <h1 className="text-2xl font-bold text-white leading-tight">
+            <h1 className="text-2xl font-bold text-slate-50 leading-tight">
               Zero Trust Network Access Console
             </h1>
             <p className="mt-2 text-sm text-slate-400">
@@ -131,7 +131,7 @@ export const LoginPage: React.FC = () => {
                   }}
                   className="text-left px-2 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300"
                 >
-                  <span className="font-semibold text-white">{u}</span>{" "}
+                  <span className="font-semibold text-slate-50">{u}</span>{" "}
                   <span className="text-slate-500">
                     ({u === "alice" ? "emp" : u === "bob" ? "fin" : u === "dave" ? "eng" : u})
                   </span>
@@ -156,7 +156,7 @@ export const LoginPage: React.FC = () => {
           {step === "credentials" ? (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               <div>
-                <h2 className="text-xl font-bold text-white">Sign In</h2>
+                <h2 className="text-xl font-bold text-slate-50">Sign In</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Step 1 of 2: Verify primary identity credentials
                 </p>
@@ -173,7 +173,7 @@ export const LoginPage: React.FC = () => {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
               </div>
@@ -189,7 +189,7 @@ export const LoginPage: React.FC = () => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
               </div>
@@ -225,7 +225,7 @@ export const LoginPage: React.FC = () => {
           ) : (
             <form onSubmit={handleTotpSubmit} className="space-y-4">
               <div>
-                <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <h2 className="text-xl font-bold text-slate-50 flex items-center gap-2">
                   <QrCode className="w-5 h-5 text-cyan-400" />
                   {mfaEnrolled ? "TOTP Verification" : "First-Time TOTP Enrollment"}
                 </h2>
@@ -272,7 +272,7 @@ export const LoginPage: React.FC = () => {
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="000000"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono tracking-widest focus:outline-none focus:border-cyan-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-50 font-mono tracking-widest focus:outline-none focus:border-cyan-500"
                   />
                 </div>
               </div>

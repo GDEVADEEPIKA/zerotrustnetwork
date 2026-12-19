@@ -78,7 +78,7 @@ export const SimulationPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Swords className="w-6 h-6 text-cyan-400" />
             Controlled Attack Simulation & Evaluation
           </h2>
@@ -109,7 +109,7 @@ export const SimulationPage: React.FC = () => {
               key={sc.id}
               className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer ${
                 selected.includes(sc.id)
-                  ? "bg-cyan-500/10 border-cyan-500/40 text-white"
+                  ? "bg-cyan-500/10 border-cyan-500/40 text-slate-50"
                   : "bg-slate-950/60 border-slate-800 text-slate-400"
               }`}
             >
@@ -149,7 +149,7 @@ export const SimulationPage: React.FC = () => {
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
               <p className="text-xs text-slate-400">Avg Decision Time</p>
-              <p className="text-2xl font-bold text-white mt-1">
+              <p className="text-2xl font-bold text-slate-50 mt-1">
                 {ztna.avg_decision_time_ms} ms
               </p>
               <p className="text-[11px] text-slate-500">Per PEP/PDP check</p>
@@ -176,27 +176,27 @@ export const SimulationPage: React.FC = () => {
 
           {/* Comparison Chart */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <h3 className="text-sm font-semibold text-white mb-4">
+            <h3 className="text-sm font-semibold text-slate-50 mb-4">
               ZTNA ON vs Traditional Login-Only Comparison
             </h3>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="metric" stroke="#94a3b8" fontSize={12} />
-                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                  <XAxis dataKey="metric" stroke="#737373" fontSize={12} />
+                  <YAxis domain={[0, 100]} stroke="#737373" fontSize={12} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#0f172a",
-                      borderColor: "#334155",
+                      backgroundColor: "#f5f5f5",
+                      borderColor: "#d4d4d4",
                       fontSize: "12px",
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="ZTNA ON" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="ZTNA ON" fill="#171717" radius={[6, 6, 0, 0]} />
                   <Bar
                     dataKey="Traditional Login-Only"
-                    fill="#f43f5e"
+                    fill="#a3a3a3"
                     radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
@@ -219,7 +219,7 @@ export const SimulationPage: React.FC = () => {
                 {report.scenarios.map((sc: any) => (
                   <tr key={sc.id} className="align-top">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-white">{sc.name}</p>
+                      <p className="font-semibold text-slate-50">{sc.name}</p>
                       <p className="text-slate-400 mt-0.5">{sc.description}</p>
                     </td>
                     <td className="py-3 px-4 space-y-1">

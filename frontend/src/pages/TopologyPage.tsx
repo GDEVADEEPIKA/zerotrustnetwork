@@ -66,13 +66,13 @@ export const TopologyPage: React.FC = () => {
   const selected = topo.nodes.find((n) => n.node_id === selectedId) || topo.nodes[0];
 
   const statusColor = (st: string) =>
-    st === "ISOLATED" ? "#f43f5e" : st === "DEGRADED" ? "#f59e0b" : "#10b981";
+    st === "ISOLATED" ? "#0a0a0a" : st === "DEGRADED" ? "#737373" : "#a3a3a3";
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Waypoints className="w-6 h-6 text-cyan-400" />
             Zero Trust Micro-Segmentation Topology
           </h2>
@@ -107,17 +107,17 @@ export const TopologyPage: React.FC = () => {
 
           <svg viewBox="0 0 920 460" className="w-full min-w-[740px] h-[440px] rounded-lg border border-slate-800 bg-slate-950/90">
             {/* Security Zone Backdrops */}
-            <rect x="20" y="130" width="150" height="190" rx="12" fill="#0f172a" fillOpacity="0.6" stroke="#1e293b" strokeDasharray="4 4" />
-            <text x="32" y="150" fill="#64748b" fontSize="10" fontFamily="monospace">TRUSTED ENDPOINTS</text>
+            <rect x="20" y="130" width="150" height="190" rx="12" fill="#f5f5f5" fillOpacity="0.6" stroke="#e5e5e5" strokeDasharray="4 4" />
+            <text x="32" y="150" fill="#737373" fontSize="10" fontFamily="monospace">TRUSTED ENDPOINTS</text>
 
-            <rect x="190" y="130" width="335" height="190" rx="12" fill="#083344" fillOpacity="0.18" stroke="#0e7490" strokeOpacity="0.4" strokeDasharray="4 4" />
-            <text x="202" y="150" fill="#22d3ee" fontSize="10" fontFamily="monospace">DMZ / ENFORCEMENT PLANE</text>
+            <rect x="190" y="130" width="335" height="190" rx="12" fill="#d4d4d4" fillOpacity="0.18" stroke="#737373" strokeOpacity="0.4" strokeDasharray="4 4" />
+            <text x="202" y="150" fill="#404040" fontSize="10" fontFamily="monospace">DMZ / ENFORCEMENT PLANE</text>
 
-            <rect x="375" y="25" width="365" height="100" rx="12" fill="#1e1b4b" fillOpacity="0.25" stroke="#4f46e5" strokeOpacity="0.4" strokeDasharray="4 4" />
-            <text x="387" y="42" fill="#818cf8" fontSize="10" fontFamily="monospace">CONTROL PLANE (PDP & TRUST)</text>
+            <rect x="375" y="25" width="365" height="100" rx="12" fill="#d4d4d4" fillOpacity="0.25" stroke="#525252" strokeOpacity="0.4" strokeDasharray="4 4" />
+            <text x="387" y="42" fill="#525252" fontSize="10" fontFamily="monospace">CONTROL PLANE (PDP & TRUST)</text>
 
-            <rect x="765" y="155" width="135" height="235" rx="12" fill="#4c0519" fillOpacity="0.16" stroke="#be123c" strokeOpacity="0.4" strokeDasharray="4 4" />
-            <text x="777" y="175" fill="#fb7185" fontSize="10" fontFamily="monospace">RESTRICTED/DATA</text>
+            <rect x="765" y="155" width="135" height="235" rx="12" fill="#e5e5e5" fillOpacity="0.16" stroke="#0a0a0a" strokeOpacity="0.4" strokeDasharray="4 4" />
+            <text x="777" y="175" fill="#262626" fontSize="10" fontFamily="monospace">RESTRICTED/DATA</text>
 
             {/* Edges */}
             {topo.edges.map((e, idx) => {
@@ -126,7 +126,7 @@ export const TopologyPage: React.FC = () => {
               if (!s || !d) return null;
               const mx = (s[0] + d[0]) / 2;
               const my = (s[1] + d[1]) / 2;
-              const col = e.status === "BLOCKED" ? "#f43f5e" : e.status === "DEGRADED" ? "#f59e0b" : "#22d3ee";
+              const col = e.status === "BLOCKED" ? "#0a0a0a" : e.status === "DEGRADED" ? "#737373" : "#404040";
               return (
                 <g key={idx}>
                   <line
@@ -140,7 +140,7 @@ export const TopologyPage: React.FC = () => {
                     strokeDasharray="6 8"
                     className={e.status === "BLOCKED" ? "" : "animate-dash-flow"}
                   />
-                  <rect x={mx - 36} y={my - 10} width="72" height="18" rx="4" fill="#020617" fillOpacity="0.9" stroke="#1e293b" />
+                  <rect x={mx - 36} y={my - 10} width="72" height="18" rx="4" fill="#ffffff" fillOpacity="0.9" stroke="#e5e5e5" />
                   <text x={mx} y={my + 3} textAnchor="middle" fill={col} fontSize="8.5" fontFamily="monospace">
                     {e.latency_ms}ms
                   </text>
@@ -167,7 +167,7 @@ export const TopologyPage: React.FC = () => {
                       height="64"
                       rx="11"
                       fill="none"
-                      stroke="#22d3ee"
+                      stroke="#404040"
                       strokeWidth="2"
                       strokeOpacity="0.8"
                     />
@@ -178,18 +178,18 @@ export const TopologyPage: React.FC = () => {
                     width="108"
                     height="52"
                     rx="9"
-                    fill="#0f172a"
+                    fill="#f5f5f5"
                     stroke={col}
                     strokeWidth="1.6"
                   />
                   <circle cx={pos[0] - 42} cy={pos[1] - 11} r="4" fill={col} />
-                  <text x={pos[0] - 33} y={pos[1] - 8} fill="#f8fafc" fontSize="9.5" fontWeight="bold" fontFamily="monospace">
+                  <text x={pos[0] - 33} y={pos[1] - 8} fill="#0a0a0a" fontSize="9.5" fontWeight="bold" fontFamily="monospace">
                     {n.node_type}
                   </text>
-                  <text x={pos[0]} y={pos[1] + 6} textAnchor="middle" fill="#cbd5e1" fontSize="9" fontFamily="monospace">
+                  <text x={pos[0]} y={pos[1] + 6} textAnchor="middle" fill="#404040" fontSize="9" fontFamily="monospace">
                     {n.hostname.slice(0, 16)}
                   </text>
-                  <text x={pos[0]} y={pos[1] + 19} textAnchor="middle" fill="#22d3ee" fontSize="8.5" fontFamily="monospace">
+                  <text x={pos[0]} y={pos[1] + 19} textAnchor="middle" fill="#404040" fontSize="8.5" fontFamily="monospace">
                     {n.ip_address}
                   </text>
                 </g>
@@ -206,7 +206,7 @@ export const TopologyPage: React.FC = () => {
                 <span className="text-[10px] font-mono text-cyan-400 uppercase">{selected.node_type}</span>
                 <StatusBadge value={selected.status} />
               </div>
-              <h3 className="text-base font-bold text-white font-mono mt-1">{selected.hostname}</h3>
+              <h3 className="text-base font-bold text-slate-50 font-mono mt-1">{selected.hostname}</h3>
               <p className="text-slate-400 mt-1">{selected.description}</p>
             </div>
 
@@ -215,7 +215,7 @@ export const TopologyPage: React.FC = () => {
               <div className="flex justify-between"><span className="text-slate-500">Subnet:</span><span className="text-slate-200">{selected.subnet}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Zone:</span><StatusBadge value={selected.zone} /></div>
               <div className="flex justify-between"><span className="text-slate-500">Latency:</span><span className="text-emerald-300">{selected.latency_ms} ms</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Active Conns:</span><span className="text-white">{selected.active_conns}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Active Conns:</span><span className="text-slate-50">{selected.active_conns}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Open Ports:</span><span className="text-amber-300">{(selected.open_ports || []).join(", ")}</span></div>
             </div>
 
@@ -223,7 +223,7 @@ export const TopologyPage: React.FC = () => {
               <div>
                 <div className="flex justify-between text-[11px] font-mono mb-1">
                   <span className="text-slate-400">CPU Utilization</span>
-                  <span className="text-white">{selected.cpu_pct}%</span>
+                  <span className="text-slate-50">{selected.cpu_pct}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                   <div className="h-full bg-cyan-500" style={{ width: `${selected.cpu_pct}%` }} />
@@ -232,7 +232,7 @@ export const TopologyPage: React.FC = () => {
               <div>
                 <div className="flex justify-between text-[11px] font-mono mb-1">
                   <span className="text-slate-400">Memory Usage</span>
-                  <span className="text-white">{selected.mem_pct}%</span>
+                  <span className="text-slate-50">{selected.mem_pct}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                   <div className="h-full bg-indigo-500" style={{ width: `${selected.mem_pct}%` }} />

@@ -82,7 +82,7 @@ export const AdminDashboardPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Shield className="w-6 h-6 text-cyan-400" />
             Admin Security Operations Dashboard
           </h2>
@@ -119,7 +119,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <Icon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-white group-hover:text-cyan-300 transition truncate">
+                <p className="text-xs font-semibold text-slate-50 group-hover:text-cyan-300 transition truncate">
                   {card.title}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">{card.desc}</p>
@@ -136,7 +136,7 @@ export const AdminDashboardPage: React.FC = () => {
             <span>Active Sessions</span>
             <Users className="w-4 h-4 text-cyan-400" />
           </div>
-          <p className="text-3xl font-bold text-white mt-2">{kpis.active_sessions}</p>
+          <p className="text-3xl font-bold text-slate-50 mt-2">{kpis.active_sessions}</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
@@ -167,26 +167,26 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Trust Trends Chart */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-        <h3 className="text-sm font-semibold text-white mb-4">
+        <h3 className="text-sm font-semibold text-slate-50 mb-4">
           Global Trust Score Evaluations Trend
         </h3>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data?.trust_trends || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="time" stroke="#64748b" fontSize={11} />
-              <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+              <XAxis dataKey="time" stroke="#737373" fontSize={11} />
+              <YAxis domain={[0, 100]} stroke="#737373" fontSize={11} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#0f172a",
-                  borderColor: "#334155",
+                  backgroundColor: "#f5f5f5",
+                  borderColor: "#d4d4d4",
                   fontSize: "12px",
                 }}
               />
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="#06b6d4"
+                stroke="#262626"
                 strokeWidth={2}
                 dot={{ r: 3 }}
               />
@@ -198,7 +198,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Live Sessions + Alerts */}
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5 overflow-x-auto">
-          <h3 className="text-sm font-semibold text-white mb-3">
+          <h3 className="text-sm font-semibold text-slate-50 mb-3">
             Live Server-Side Sessions
           </h3>
           <table className="w-full text-left text-xs">
@@ -215,7 +215,7 @@ export const AdminDashboardPage: React.FC = () => {
               {(data?.sessions || []).map((s: any) => (
                 <tr key={s.id}>
                   <td className="py-3 pr-3">
-                    <p className="font-semibold text-white">{s.username}</p>
+                    <p className="font-semibold text-slate-50">{s.username}</p>
                     <p className="text-slate-500">{s.role}</p>
                   </td>
                   <td className="py-3 pr-3 font-mono text-slate-300">
@@ -226,7 +226,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {s.device_fingerprint}
                     </div>
                   </td>
-                  <td className="py-3 pr-3 font-mono font-bold text-white">
+                  <td className="py-3 pr-3 font-mono font-bold text-slate-50">
                     {s.trust_score}
                   </td>
                   <td className="py-3 pr-3">
@@ -254,7 +254,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-white">Security Alerts</h3>
+          <h3 className="text-sm font-semibold text-slate-50">Security Alerts</h3>
           <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
             {(data?.alerts || []).map((a: any) => (
               <div

@@ -10,7 +10,7 @@ interface TrustGaugeProps {
 export const TrustGauge: React.FC<TrustGaugeProps> = ({ score, decision }) => {
   const clamped = Math.max(0, Math.min(100, score));
   const fill =
-    clamped >= 70 ? "#10b981" : clamped >= 40 ? "#f59e0b" : "#f43f5e";
+    clamped >= 70 ? "#171717" : clamped >= 40 ? "#525252" : "#a3a3a3";
 
   const data = [{ name: "Trust", value: clamped, fill }];
 
@@ -30,14 +30,14 @@ export const TrustGauge: React.FC<TrustGaugeProps> = ({ score, decision }) => {
           >
             <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
             <RadialBar
-              background={{ fill: "#1e293b" }}
+              background={{ fill: "#e5e5e5" }}
               dataKey="value"
               cornerRadius={10}
             />
           </RadialBarChart>
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pt-4 pointer-events-none">
-          <span className="text-4xl font-bold tracking-tight text-white">{clamped}</span>
+          <span className="text-4xl font-bold tracking-tight text-slate-50">{clamped}</span>
           <span className="text-xs uppercase tracking-widest text-slate-400">
             Trust / 100
           </span>

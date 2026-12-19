@@ -67,7 +67,7 @@ export const ResourcesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+        <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
           <FolderLock className="w-6 h-6 text-cyan-400" />
           Protected Resource Access
         </h2>
@@ -99,7 +99,7 @@ export const ResourcesPage: React.FC = () => {
               )}
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-slate-50">
                     {lastResult.resource.name}
                   </h3>
                   <StatusBadge value={lastResult.decision} />
@@ -108,11 +108,11 @@ export const ResourcesPage: React.FC = () => {
                 <p className="text-sm text-slate-300 mt-1">{lastResult.reason}</p>
                 <p className="text-xs text-slate-400 mt-1">
                   Trust Score:{" "}
-                  <span className="font-mono font-bold text-white">
+                  <span className="font-mono font-bold text-slate-50">
                     {lastResult.trust?.score}
                   </span>{" "}
                   / Required Threshold:{" "}
-                  <span className="font-mono font-bold text-white">
+                  <span className="font-mono font-bold text-slate-50">
                     {lastResult.effective_threshold}
                   </span>
                 </p>
@@ -133,7 +133,7 @@ export const ResourcesPage: React.FC = () => {
 
           {lastResult.trust?.factors && (
             <details className="text-xs">
-              <summary className="cursor-pointer text-slate-300 hover:text-white font-medium">
+              <summary className="cursor-pointer text-slate-300 hover:text-slate-50 font-medium">
                 View Trust Engine Factor Breakdown
               </summary>
               <div className="mt-3">
@@ -154,7 +154,7 @@ export const ResourcesPage: React.FC = () => {
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-semibold text-white">{res.name}</h3>
+                  <h3 className="text-base font-semibold text-slate-50">{res.name}</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Category: <span className="text-slate-200">{res.category}</span> •
                     Perm: <code className="text-cyan-400">{res.required_permission}</code>

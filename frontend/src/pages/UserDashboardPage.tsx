@@ -59,7 +59,7 @@ export const UserDashboardPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white">User Security Posture</h2>
+          <h2 className="text-2xl font-bold text-slate-50">User Security Posture</h2>
           <p className="text-sm text-slate-400">
             Real-time continuous trust evaluation for{" "}
             <span className="text-slate-200 font-medium">{user?.username}</span>
@@ -128,21 +128,21 @@ export const UserDashboardPage: React.FC = () => {
                     : [{ time: "Now", score }]
                 }
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={10} />
-                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={10} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                <XAxis dataKey="time" stroke="#737373" fontSize={10} />
+                <YAxis domain={[0, 100]} stroke="#737373" fontSize={10} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#0f172a",
-                    borderColor: "#334155",
+                    backgroundColor: "#f5f5f5",
+                    borderColor: "#d4d4d4",
                     fontSize: "12px",
                   }}
                 />
                 <Area
                   type="monotone"
                   dataKey="score"
-                  stroke="#06b6d4"
-                  fill="#06b6d4"
+                  stroke="#262626"
+                  fill="#262626"
                   fillOpacity={0.2}
                 />
               </AreaChart>
@@ -154,7 +154,7 @@ export const UserDashboardPage: React.FC = () => {
       {/* Factor Breakdown + Permitted Resources */}
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-slate-50 mb-3 flex items-center gap-2">
             <Shield className="w-4 h-4 text-cyan-400" />
             Trust Score Explainability (Factor Breakdown)
           </h3>
@@ -164,7 +164,7 @@ export const UserDashboardPage: React.FC = () => {
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-slate-50">
                 Available Resources ({resources.filter((r) => r.rbac_allowed).length} Permitted by RBAC)
               </h3>
               <Link

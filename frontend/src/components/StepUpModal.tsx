@@ -38,7 +38,7 @@ export const StepUpModal: React.FC = () => {
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-white">
+              <h3 className="text-lg font-semibold text-slate-50">
                 Step-Up Authentication Required
               </h3>
               <p className="text-xs text-amber-400">
@@ -48,7 +48,7 @@ export const StepUpModal: React.FC = () => {
           </div>
           <button
             onClick={closeStepUp}
-            className="text-slate-400 hover:text-white p-1"
+            className="text-slate-400 hover:text-slate-50 p-1"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -74,7 +74,7 @@ export const StepUpModal: React.FC = () => {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="123456"
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-white font-mono tracking-widest focus:outline-none focus:border-amber-500"
+                className="w-full pl-9 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-50 font-mono tracking-widest focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>

@@ -55,7 +55,7 @@ export const ConsoleLayout: React.FC = () => {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-wider text-white flex items-center gap-1.5">
+              <h1 className="text-sm font-bold tracking-wider text-slate-50 flex items-center gap-1.5">
                 OPENQUEST <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 px-1.5 rounded">SOC</span>
               </h1>
               <p className="text-[10px] text-slate-400 tracking-wide">Enterprise Zero Trust Engine</p>
@@ -170,7 +170,7 @@ export const ConsoleLayout: React.FC = () => {
             </div>
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-400">Trust:</span>
-              <span className="font-mono font-bold text-white">{score}</span>
+              <span className="font-mono font-bold text-slate-50">{score}</span>
               <StatusBadge value={decision} />
               {session && <StatusBadge value={session.status} />}
             </div>

@@ -136,7 +136,7 @@ export const IpFirewallPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Network className="w-6 h-6 text-cyan-400" />
             IP Intelligence, Threat Watchlist & CIDR Firewall
           </h2>
@@ -155,7 +155,7 @@ export const IpFirewallPage: React.FC = () => {
               key={t.id}
               onClick={() => setTab(t.id as any)}
               className={`px-3 py-1.5 rounded-md font-medium transition ${
-                tab === t.id ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/35" : "text-slate-400 hover:text-white"
+                tab === t.id ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/35" : "text-slate-400 hover:text-slate-50"
               }`}
             >
               {t.label}
@@ -183,7 +183,7 @@ export const IpFirewallPage: React.FC = () => {
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && runAnalyze()}
                   placeholder="Enter IPv4, IPv6, or CIDR (e.g. 185.220.101.4, 10.20.0.0/24, 8.8.8.8)"
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-50 font-mono focus:outline-none focus:border-cyan-500"
                 />
               </div>
               <button
@@ -217,7 +217,7 @@ export const IpFirewallPage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                   <div>
                     <p className="text-[11px] text-slate-500 uppercase tracking-wider">Target Intelligence</p>
-                    <h3 className="text-xl font-bold font-mono text-white">{analysis.cidr_normalized}</h3>
+                    <h3 className="text-xl font-bold font-mono text-slate-50">{analysis.cidr_normalized}</h3>
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge value={analysis.reputation} />
@@ -257,7 +257,7 @@ export const IpFirewallPage: React.FC = () => {
 
               <div className="space-y-4">
                 <div className="soc-panel p-4 space-y-2.5">
-                  <h4 className="text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-slate-50 uppercase tracking-wider flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-cyan-400" />
                     Matching Firewall Rules ({analysis.matched_rules.length})
                   </h4>
@@ -265,7 +265,7 @@ export const IpFirewallPage: React.FC = () => {
                     {analysis.matched_rules.map((r: any) => (
                       <div key={r.id} className="rounded bg-slate-950 border border-slate-800 p-2 text-[11px] font-mono space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-white truncate">{r.name}</span>
+                          <span className="text-slate-50 truncate">{r.name}</span>
                           <StatusBadge value={r.action} />
                         </div>
                         <p className="text-slate-500">
@@ -277,7 +277,7 @@ export const IpFirewallPage: React.FC = () => {
                 </div>
 
                 <div className="soc-panel p-4 space-y-2.5">
-                  <h4 className="text-xs font-semibold text-white uppercase tracking-wider">
+                  <h4 className="text-xs font-semibold text-slate-50 uppercase tracking-wider">
                     Recent Flows ({analysis.recent_flows.length})
                   </h4>
                   <div className="space-y-1.5 max-h-52 overflow-y-auto">
@@ -307,25 +307,25 @@ export const IpFirewallPage: React.FC = () => {
           <form onSubmit={addThreat} className="soc-panel p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs items-end">
             <div>
               <label className="block text-slate-400 mb-1">IP Address</label>
-              <input required value={newIp.ip_address} onChange={(e) => setNewIp({ ...newIp, ip_address: e.target.value })} placeholder="203.0.113.42" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono" />
+              <input required value={newIp.ip_address} onChange={(e) => setNewIp({ ...newIp, ip_address: e.target.value })} placeholder="203.0.113.42" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono" />
             </div>
             <div>
               <label className="block text-slate-400 mb-1">Classification</label>
-              <select value={newIp.classification} onChange={(e) => setNewIp({ ...newIp, classification: e.target.value })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white">
+              <select value={newIp.classification} onChange={(e) => setNewIp({ ...newIp, classification: e.target.value })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50">
                 {["SCANNER", "TOR_EXIT", "C2_NODE", "BOTNET", "BRUTE_FORCE", "PROXY", "KNOWN_SAFE"].map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-slate-400 mb-1">Risk (0–100)</label>
-              <input type="number" min={0} max={100} value={newIp.risk_score} onChange={(e) => setNewIp({ ...newIp, risk_score: Number(e.target.value) })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono" />
+              <input type="number" min={0} max={100} value={newIp.risk_score} onChange={(e) => setNewIp({ ...newIp, risk_score: Number(e.target.value) })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono" />
             </div>
             <div>
               <label className="block text-slate-400 mb-1">Country</label>
-              <input value={newIp.country} maxLength={4} onChange={(e) => setNewIp({ ...newIp, country: e.target.value.toUpperCase() })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono" />
+              <input value={newIp.country} maxLength={4} onChange={(e) => setNewIp({ ...newIp, country: e.target.value.toUpperCase() })} className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono" />
             </div>
             <div>
               <label className="block text-slate-400 mb-1">Notes</label>
-              <input value={newIp.notes} onChange={(e) => setNewIp({ ...newIp, notes: e.target.value })} placeholder="Reason" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white" />
+              <input value={newIp.notes} onChange={(e) => setNewIp({ ...newIp, notes: e.target.value })} placeholder="Reason" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50" />
             </div>
             <button type="submit" className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold">
               <Plus className="w-3.5 h-3.5" /> Add IP
@@ -358,7 +358,7 @@ export const IpFirewallPage: React.FC = () => {
                         <div className="w-14 h-1.5 bg-slate-800 rounded-full overflow-hidden">
                           <div className={`h-full ${t.risk_score >= 70 ? "bg-rose-500" : t.risk_score >= 40 ? "bg-amber-400" : "bg-emerald-400"}`} style={{ width: `${t.risk_score}%` }} />
                         </div>
-                        <span className="text-white">{t.risk_score}</span>
+                        <span className="text-slate-50">{t.risk_score}</span>
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-slate-300">{t.hit_count}</td>
@@ -392,31 +392,31 @@ export const IpFirewallPage: React.FC = () => {
           <form onSubmit={addRule} className="soc-panel p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs items-end">
             <div>
               <label className="block text-slate-400 mb-1">Rule Name</label>
-              <input required value={newRule.name} onChange={(e) => setNewRule({ ...newRule, name: e.target.value })} placeholder="DENY-Bad-Partner" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white" />
+              <input required value={newRule.name} onChange={(e) => setNewRule({ ...newRule, name: e.target.value })} placeholder="DENY-Bad-Partner" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50" />
             </div>
             <div>
               <label className="block text-slate-400 mb-1">CIDR Block</label>
-              <input required value={newRule.cidr} onChange={(e) => setNewRule({ ...newRule, cidr: e.target.value })} placeholder="203.0.113.0/24" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono" />
+              <input required value={newRule.cidr} onChange={(e) => setNewRule({ ...newRule, cidr: e.target.value })} placeholder="203.0.113.0/24" className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono" />
             </div>
             <div>
               <label className="block text-slate-400 mb-1">Protocol / Ports</label>
               <div className="flex gap-1.5">
-                <select value={newRule.protocol} onChange={(e) => setNewRule({ ...newRule, protocol: e.target.value })} className="w-1/2 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono">
+                <select value={newRule.protocol} onChange={(e) => setNewRule({ ...newRule, protocol: e.target.value })} className="w-1/2 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono">
                   {["ANY", "TCP", "UDP", "HTTPS", "DNS", "SSH", "gRPC"].map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
-                <input value={newRule.port_range} onChange={(e) => setNewRule({ ...newRule, port_range: e.target.value })} placeholder="443" className="w-1/2 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono" />
+                <input value={newRule.port_range} onChange={(e) => setNewRule({ ...newRule, port_range: e.target.value })} placeholder="443" className="w-1/2 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50 font-mono" />
               </div>
             </div>
             <div className="flex gap-1.5">
               <div className="flex-1">
                 <label className="block text-slate-400 mb-1">Action</label>
-                <select value={newRule.action} onChange={(e) => setNewRule({ ...newRule, action: e.target.value })} className="w-full px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white">
+                <select value={newRule.action} onChange={(e) => setNewRule({ ...newRule, action: e.target.value })} className="w-full px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50">
                   {["ALLOW", "INSPECT", "DENY", "QUARANTINE"].map((a) => <option key={a} value={a}>{a}</option>)}
                 </select>
               </div>
               <div className="flex-1">
                 <label className="block text-slate-400 mb-1">Zone</label>
-                <select value={newRule.zone} onChange={(e) => setNewRule({ ...newRule, zone: e.target.value })} className="w-full px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white">
+                <select value={newRule.zone} onChange={(e) => setNewRule({ ...newRule, zone: e.target.value })} className="w-full px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-50">
                   {["TRUSTED", "DMZ", "CORP", "DATA", "RESTRICTED", "UNTRUSTED"].map((z) => <option key={z} value={z}>{z}</option>)}
                 </select>
               </div>
@@ -446,7 +446,7 @@ export const IpFirewallPage: React.FC = () => {
                   <tr key={r.id} className={`hover:bg-slate-800/40 ${r.is_active ? "" : "opacity-50"}`}>
                     <td className="py-2.5 px-3 text-slate-400">{r.priority}</td>
                     <td className="py-2.5 px-3">
-                      <p className="text-white font-semibold">{r.name}</p>
+                      <p className="text-slate-50 font-semibold">{r.name}</p>
                       <p className="text-[10px] text-slate-500 font-sans">{r.description}</p>
                     </td>
                     <td className="py-2.5 px-3 text-cyan-300">{r.cidr}</td>

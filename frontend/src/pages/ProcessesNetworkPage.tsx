@@ -54,7 +54,7 @@ export const ProcessesNetworkPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Cpu className="w-6 h-6 text-cyan-400" />
             Live Host Processes, Sockets & Network Interfaces
           </h2>
@@ -74,12 +74,12 @@ export const ProcessesNetworkPage: React.FC = () => {
       {/* Host System Summary + Interfaces */}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="soc-panel p-4 space-y-2.5 text-xs">
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-slate-50 flex items-center gap-2">
             <Server className="w-4 h-4 text-emerald-400" />
             Host Identity
           </h3>
           <div className="space-y-1.5 font-mono text-[11px]">
-            <div className="flex justify-between"><span className="text-slate-500">Hostname:</span><span className="text-white">{ifaces?.hostname}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Hostname:</span><span className="text-slate-50">{ifaces?.hostname}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">FQDN:</span><span className="text-slate-300 truncate max-w-[180px]">{ifaces?.fqdn}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Primary IP:</span><span className="text-cyan-300 font-bold">{ifaces?.primary_ip}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">OS / Arch:</span><span className="text-slate-300">{ifaces?.os} ({ifaces?.architecture})</span></div>
@@ -88,7 +88,7 @@ export const ProcessesNetworkPage: React.FC = () => {
         </div>
 
         <div className="lg:col-span-2 soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-3">
+          <h3 className="text-sm font-semibold text-slate-50 flex items-center gap-2 mb-3">
             <Network className="w-4 h-4 text-cyan-400" />
             Active Network Interfaces (IPv4 / IPv6)
           </h3>
@@ -103,7 +103,7 @@ export const ProcessesNetworkPage: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-white font-semibold truncate">{nic.address}</span>
+                  <span className="text-slate-50 font-semibold truncate">{nic.address}</span>
                   <StatusBadge value={nic.status} />
                 </div>
                 <div className="flex items-center justify-between mt-1.5 text-[11px] text-slate-400">
@@ -121,7 +121,7 @@ export const ProcessesNetworkPage: React.FC = () => {
       {/* Socket KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {[
-          { label: "Total Sockets", val: summary.total_sockets ?? 0, color: "text-white" },
+          { label: "Total Sockets", val: summary.total_sockets ?? 0, color: "text-slate-50" },
           { label: "Listening Ports", val: summary.listening ?? 0, color: "text-cyan-400" },
           { label: "Established", val: summary.established ?? 0, color: "text-emerald-400" },
           { label: "Active PIDs", val: summary.unique_processes ?? 0, color: "text-indigo-400" },
@@ -182,7 +182,7 @@ export const ProcessesNetworkPage: React.FC = () => {
           <tbody className="divide-y divide-slate-800/60">
             {(procData?.sockets || []).map((row: any, i: number) => (
               <tr key={`${row.pid}-${row.local_port}-${i}`} className="hover:bg-slate-800/40">
-                <td className="py-2 px-3 text-white font-semibold flex items-center gap-1.5">
+                <td className="py-2 px-3 text-slate-50 font-semibold flex items-center gap-1.5">
                   <HardDrive className="w-3 h-3 text-cyan-400 shrink-0" />
                   {row.process_name}
                 </td>

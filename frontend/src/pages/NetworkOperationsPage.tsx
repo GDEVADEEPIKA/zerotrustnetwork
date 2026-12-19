@@ -29,7 +29,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge } from "../components/StatusBadge";
 
-const PROTO_COLORS = ["#06b6d4", "#10b981", "#6366f1", "#f59e0b", "#f43f5e", "#a855f7", "#38bdf8"];
+const PROTO_COLORS = ["#262626", "#a3a3a3", "#525252", "#737373", "#0a0a0a", "#525252", "#525252"];
 
 function projectLonLat(lon: number, lat: number, w = 860, h = 380): [number, number] {
   const x = ((lon + 180) / 360) * w;
@@ -117,7 +117,7 @@ export const NetworkOperationsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2.5">
             <Globe2 className="w-6 h-6 text-cyan-400" />
             SOC Network Operations Hub
             <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
@@ -183,7 +183,7 @@ export const NetworkOperationsPage: React.FC = () => {
       {banner && (
         <div className="rounded-lg border border-cyan-500/40 bg-cyan-950/30 px-4 py-2 text-xs text-cyan-200 flex items-center justify-between">
           <span>{banner}</span>
-          <button onClick={() => setBanner(null)} className="text-cyan-400 hover:text-white">×</button>
+          <button onClick={() => setBanner(null)} className="text-cyan-400 hover:text-slate-50">×</button>
         </div>
       )}
 
@@ -215,7 +215,7 @@ export const NetworkOperationsPage: React.FC = () => {
       <div className="soc-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">
+            <h3 className="text-sm font-semibold text-slate-50">
               Global IP Threat & Active Session Geo-Map
             </h3>
             <p className="text-[11px] text-slate-400">
@@ -234,10 +234,10 @@ export const NetworkOperationsPage: React.FC = () => {
           <svg viewBox="0 0 860 380" className="w-full h-[300px] sm:h-[340px] block">
             {/* Subtle lat/lon grid */}
             {[60, 120, 180, 240, 300].map((y) => (
-              <line key={`h-${y}`} x1="0" y1={y} x2="860" y2={y} stroke="#1e293b" strokeWidth="0.6" strokeDasharray="3 5" />
+              <line key={`h-${y}`} x1="0" y1={y} x2="860" y2={y} stroke="#e5e5e5" strokeWidth="0.6" strokeDasharray="3 5" />
             ))}
             {[120, 240, 360, 480, 600, 720].map((x) => (
-              <line key={`v-${x}`} x1={x} y1="0" x2={x} y2="380" stroke="#1e293b" strokeWidth="0.6" strokeDasharray="3 5" />
+              <line key={`v-${x}`} x1={x} y1="0" x2={x} y2="380" stroke="#e5e5e5" strokeWidth="0.6" strokeDasharray="3 5" />
             ))}
 
             {/* Continents */}
@@ -245,8 +245,8 @@ export const NetworkOperationsPage: React.FC = () => {
               <path
                 key={idx}
                 d={d}
-                fill="#0f172a"
-                stroke="#334155"
+                fill="#f5f5f5"
+                stroke="#d4d4d4"
                 strokeWidth="1"
               />
             ))}
@@ -259,12 +259,12 @@ export const NetworkOperationsPage: React.FC = () => {
               const my = Math.min(py, hqY) - Math.max(25, Math.abs(px - hqX) * 0.16);
               const color =
                 pt.kind === "BLOCKED"
-                  ? "#f43f5e"
+                  ? "#0a0a0a"
                   : pt.kind === "THREAT"
-                  ? "#f59e0b"
+                  ? "#737373"
                   : pt.kind === "SESSION"
-                  ? "#22d3ee"
-                  : "#10b981";
+                  ? "#404040"
+                  : "#a3a3a3";
               return (
                 <path
                   key={`arc-${pt.id}`}
@@ -280,9 +280,9 @@ export const NetworkOperationsPage: React.FC = () => {
             })}
 
             {/* HQ Core Marker */}
-            <circle cx={hqX} cy={hqY} r="14" fill="#10b981" fillOpacity="0.12" stroke="#10b981" strokeWidth="1" />
-            <circle cx={hqX} cy={hqY} r="5.5" fill="#10b981" />
-            <text x={hqX + 10} y={hqY + 4} fill="#6ee7b7" fontSize="10" fontFamily="monospace">
+            <circle cx={hqX} cy={hqY} r="14" fill="#a3a3a3" fillOpacity="0.12" stroke="#a3a3a3" strokeWidth="1" />
+            <circle cx={hqX} cy={hqY} r="5.5" fill="#a3a3a3" />
+            <text x={hqX + 10} y={hqY + 4} fill="#a3a3a3" fontSize="10" fontFamily="monospace">
               HQ-BLR
             </text>
 
@@ -291,12 +291,12 @@ export const NetworkOperationsPage: React.FC = () => {
               const [px, py] = projectLonLat(pt.lon, pt.lat);
               const color =
                 pt.kind === "BLOCKED"
-                  ? "#f43f5e"
+                  ? "#0a0a0a"
                   : pt.kind === "THREAT"
-                  ? "#f59e0b"
+                  ? "#737373"
                   : pt.kind === "SESSION"
-                  ? "#22d3ee"
-                  : "#10b981";
+                  ? "#404040"
+                  : "#a3a3a3";
               return (
                 <g
                   key={pt.id}
@@ -305,7 +305,7 @@ export const NetworkOperationsPage: React.FC = () => {
                   className="cursor-pointer"
                 >
                   <circle cx={px} cy={py} r="9" fill={color} fillOpacity="0.18" />
-                  <circle cx={px} cy={py} r="4" fill={color} stroke="#020617" strokeWidth="1" />
+                  <circle cx={px} cy={py} r="4" fill={color} stroke="#ffffff" strokeWidth="1" />
                 </g>
               );
             })}
@@ -314,7 +314,7 @@ export const NetworkOperationsPage: React.FC = () => {
           {hovered && (
             <div className="absolute bottom-3 left-3 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-xl max-w-xs">
               <div className="flex items-center justify-between gap-3">
-                <span className="font-mono font-bold text-white">{hovered.ip}</span>
+                <span className="font-mono font-bold text-slate-50">{hovered.ip}</span>
                 <StatusBadge value={hovered.classification} />
               </div>
               <p className="text-slate-300 mt-1">{hovered.label}</p>
@@ -322,7 +322,7 @@ export const NetworkOperationsPage: React.FC = () => {
                 {hovered.asn} • {hovered.org}
               </p>
               <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                Risk: <span className="text-white font-semibold">{hovered.risk_score}/100</span> • Hits: {hovered.hits}
+                Risk: <span className="text-slate-50 font-semibold">{hovered.risk_score}/100</span> • Hits: {hovered.hits}
               </p>
             </div>
           )}
@@ -332,7 +332,7 @@ export const NetworkOperationsPage: React.FC = () => {
       {/* Charts Row */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white mb-3">
+          <h3 className="text-sm font-semibold text-slate-50 mb-3">
             Throughput (Mbps) & Threat Drops
           </h3>
           <div className="h-60">
@@ -340,27 +340,27 @@ export const NetworkOperationsPage: React.FC = () => {
               <AreaChart data={telemetry?.timeseries || []}>
                 <defs>
                   <linearGradient id="mbpsGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#262626" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#262626" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="blkGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#0a0a0a" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#0a0a0a" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={10} />
-                <YAxis stroke="#64748b" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", fontSize: "11px" }} />
-                <Area type="monotone" dataKey="mbps" name="Mbps" stroke="#06b6d4" fill="url(#mbpsGrad)" strokeWidth={2} />
-                <Area type="monotone" dataKey="blocked" name="Blocked Flows" stroke="#f43f5e" fill="url(#blkGrad)" strokeWidth={2} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                <XAxis dataKey="time" stroke="#737373" fontSize={10} />
+                <YAxis stroke="#737373" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#f5f5f5", borderColor: "#d4d4d4", fontSize: "11px" }} />
+                <Area type="monotone" dataKey="mbps" name="Mbps" stroke="#262626" fill="url(#mbpsGrad)" strokeWidth={2} />
+                <Area type="monotone" dataKey="blocked" name="Blocked Flows" stroke="#0a0a0a" fill="url(#blkGrad)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         <div className="soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white mb-3">Protocol Distribution</h3>
+          <h3 className="text-sm font-semibold text-slate-50 mb-3">Protocol Distribution</h3>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -376,7 +376,7 @@ export const NetworkOperationsPage: React.FC = () => {
                     <Cell key={i} fill={PROTO_COLORS[i % PROTO_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", fontSize: "11px" }} />
+                <Tooltip contentStyle={{ backgroundColor: "#f5f5f5", borderColor: "#d4d4d4", fontSize: "11px" }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -387,7 +387,7 @@ export const NetworkOperationsPage: React.FC = () => {
                   <span className="w-2 h-2 rounded-full" style={{ backgroundColor: PROTO_COLORS[i % PROTO_COLORS.length] }} />
                   {p.name}
                 </span>
-                <span className="text-white">{p.count}</span>
+                <span className="text-slate-50">{p.count}</span>
               </div>
             ))}
           </div>
@@ -397,22 +397,22 @@ export const NetworkOperationsPage: React.FC = () => {
       {/* Bottom Row: Top Talkers + Top Ports + High-Risk Events */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white mb-3">Top Talker Source IPs (MB)</h3>
+          <h3 className="text-sm font-semibold text-slate-50 mb-3">Top Talker Source IPs (MB)</h3>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={telemetry?.top_talkers || []} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis type="number" stroke="#64748b" fontSize={10} />
-                <YAxis type="category" dataKey="ip" width={108} stroke="#94a3b8" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", fontSize: "11px" }} />
-                <Bar dataKey="mb" fill="#06b6d4" radius={[0, 4, 4, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                <XAxis type="number" stroke="#737373" fontSize={10} />
+                <YAxis type="category" dataKey="ip" width={108} stroke="#737373" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#f5f5f5", borderColor: "#d4d4d4", fontSize: "11px" }} />
+                <Bar dataKey="mb" fill="#262626" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         <div className="soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white mb-3">Top Targeted Ports</h3>
+          <h3 className="text-sm font-semibold text-slate-50 mb-3">Top Targeted Ports</h3>
           <div className="space-y-2">
             {(telemetry?.top_ports || []).map((tp: any) => {
               const maxHits = telemetry?.top_ports?.[0]?.hits || 1;
@@ -433,7 +433,7 @@ export const NetworkOperationsPage: React.FC = () => {
         </div>
 
         <div className="soc-panel p-4">
-          <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-slate-50 mb-3 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-rose-400" />
             Recent High-Risk Interceptions
           </h3>
@@ -441,7 +441,7 @@ export const NetworkOperationsPage: React.FC = () => {
             {(telemetry?.recent_alerts || []).map((a: any) => (
               <div key={a.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-[11px] space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-white">{a.src_ip} → :{a.dst_port}</span>
+                  <span className="font-mono text-slate-50">{a.src_ip} → :{a.dst_port}</span>
                   <StatusBadge value={a.risk_level} />
                 </div>
                 <p className="text-slate-400 truncate">{a.notes || a.rule_matched}</p>

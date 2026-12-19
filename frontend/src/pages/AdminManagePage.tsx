@@ -220,7 +220,7 @@ export const AdminManagePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-white">ZTNA Administration Console</h2>
+        <h2 className="text-2xl font-bold text-slate-50">ZTNA Administration Console</h2>
         <p className="text-sm text-slate-400">
           Manage identities, devices, RBAC permissions, JSON policies, and trust thresholds
         </p>
@@ -243,7 +243,7 @@ export const AdminManagePage: React.FC = () => {
       {tab === "users" && (
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5 overflow-x-auto">
-            <h3 className="text-sm font-semibold text-white mb-3">Registered Users</h3>
+            <h3 className="text-sm font-semibold text-slate-50 mb-3">Registered Users</h3>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
@@ -258,7 +258,7 @@ export const AdminManagePage: React.FC = () => {
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-3 pr-3">
-                      <p className="font-semibold text-white">{u.username}</p>
+                      <p className="font-semibold text-slate-50">{u.username}</p>
                       <p className="text-slate-500">{u.email}</p>
                     </td>
                     <td className="py-3 pr-3 uppercase text-cyan-400 font-semibold">
@@ -300,7 +300,7 @@ export const AdminManagePage: React.FC = () => {
             onSubmit={handleCreateUser}
             className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
           >
-            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-50 flex items-center gap-2">
               <Plus className="w-4 h-4 text-cyan-400" /> Create User
             </h3>
             <input
@@ -309,7 +309,7 @@ export const AdminManagePage: React.FC = () => {
               placeholder="Username"
               value={newUser.username}
               onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             />
             <input
               type="email"
@@ -317,7 +317,7 @@ export const AdminManagePage: React.FC = () => {
               placeholder="Email"
               value={newUser.email}
               onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             />
             <input
               type="password"
@@ -325,12 +325,12 @@ export const AdminManagePage: React.FC = () => {
               placeholder="Password (min 8 chars)"
               value={newUser.password}
               onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             />
             <select
               value={newUser.role}
               onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             >
               {roles.map((r) => (
                 <option key={r.id} value={r.name}>
@@ -352,7 +352,7 @@ export const AdminManagePage: React.FC = () => {
       {tab === "devices" && (
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5 overflow-x-auto">
-            <h3 className="text-sm font-semibold text-white mb-3">Endpoint Devices</h3>
+            <h3 className="text-sm font-semibold text-slate-50 mb-3">Endpoint Devices</h3>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
@@ -365,7 +365,7 @@ export const AdminManagePage: React.FC = () => {
               <tbody className="divide-y divide-slate-800/70">
                 {devices.map((d) => (
                   <tr key={d.id}>
-                    <td className="py-3 pr-3 font-semibold text-white">{d.username}</td>
+                    <td className="py-3 pr-3 font-semibold text-slate-50">{d.username}</td>
                     <td className="py-3 pr-3">
                       <p className="text-slate-200">{d.device_name}</p>
                       <p className="font-mono text-[11px] text-slate-500">
@@ -405,11 +405,11 @@ export const AdminManagePage: React.FC = () => {
             onSubmit={handleRegisterDevice}
             className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
           >
-            <h3 className="text-sm font-semibold text-white">Register Trusted Device</h3>
+            <h3 className="text-sm font-semibold text-slate-50">Register Trusted Device</h3>
             <select
               value={newDevice.user_id}
               onChange={(e) => setNewDevice({ ...newDevice, user_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             >
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -423,7 +423,7 @@ export const AdminManagePage: React.FC = () => {
               placeholder="Device Name (e.g. Alice Work Laptop)"
               value={newDevice.device_name}
               onChange={(e) => setNewDevice({ ...newDevice, device_name: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             />
             <input
               type="text"
@@ -433,14 +433,14 @@ export const AdminManagePage: React.FC = () => {
               onChange={(e) =>
                 setNewDevice({ ...newDevice, fingerprint_hash: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50 font-mono"
             />
             <input
               type="text"
               placeholder="OS Info"
               value={newDevice.os_info}
               onChange={(e) => setNewDevice({ ...newDevice, os_info: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
             />
             <button
               type="submit"
@@ -455,7 +455,7 @@ export const AdminManagePage: React.FC = () => {
       {/* ROLES & RBAC TAB */}
       {tab === "roles" && (
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-white">RBAC Role-Permission Matrix</h3>
+          <h3 className="text-sm font-semibold text-slate-50">RBAC Role-Permission Matrix</h3>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {roles.map((role) => (
               <div
@@ -498,7 +498,7 @@ export const AdminManagePage: React.FC = () => {
             onSubmit={handleSaveThresholds}
             className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
           >
-            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-50 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               Adaptive Decision Thresholds (0–100)
             </h3>
@@ -518,7 +518,7 @@ export const AdminManagePage: React.FC = () => {
                     onChange={(e) =>
                       setThresholds({ ...thresholds, [key]: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-50 font-mono"
                   />
                 </div>
               ))}
@@ -533,7 +533,7 @@ export const AdminManagePage: React.FC = () => {
 
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-slate-50">
                 Pluggable JSON Security Policies (OPA-Compatible)
               </h3>
               {policies.map((pol) => (
@@ -543,7 +543,7 @@ export const AdminManagePage: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-white">{pol.name}</span>
+                      <span className="font-semibold text-sm text-slate-50">{pol.name}</span>
                       <StatusBadge value={pol.effect} />
                       <span className="text-xs text-slate-500">priority={pol.priority}</span>
                     </div>
@@ -579,14 +579,14 @@ export const AdminManagePage: React.FC = () => {
               onSubmit={handleCreatePolicy}
               className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
             >
-              <h3 className="text-sm font-semibold text-white">Add Security Policy</h3>
+              <h3 className="text-sm font-semibold text-slate-50">Add Security Policy</h3>
               <input
                 type="text"
                 required
                 placeholder="Policy Name (slug)"
                 value={newPolicy.name}
                 onChange={(e) => setNewPolicy({ ...newPolicy, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
               />
               <input
                 type="text"
@@ -595,13 +595,13 @@ export const AdminManagePage: React.FC = () => {
                 onChange={(e) =>
                   setNewPolicy({ ...newPolicy, description: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
               />
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={newPolicy.effect}
                   onChange={(e) => setNewPolicy({ ...newPolicy, effect: e.target.value })}
-                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
                 >
                   <option value="ALLOW">ALLOW</option>
                   <option value="DENY">DENY</option>
@@ -612,7 +612,7 @@ export const AdminManagePage: React.FC = () => {
                   onChange={(e) =>
                     setNewPolicy({ ...newPolicy, priority: Number(e.target.value) })
                   }
-                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
                 />
               </div>
               <textarea

@@ -96,7 +96,7 @@ export const TrafficFlowsPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-slate-50 flex items-center gap-2">
             <Radio className="w-6 h-6 text-cyan-400" />
             Live Traffic & L3–L7 Flow Inspector
           </h2>
@@ -196,7 +196,7 @@ export const TrafficFlowsPage: React.FC = () => {
                     <span className="text-amber-300">:{f.dst_port}</span>
                   </td>
                   <td className="py-2 px-3 whitespace-nowrap">
-                    <span className="text-white">{f.protocol}</span>
+                    <span className="text-slate-50">{f.protocol}</span>
                     <span className="text-slate-500 ml-1.5 text-[10px]">{f.tls_version}</span>
                   </td>
                   <td className="py-2 px-3 text-slate-300 whitespace-nowrap">
@@ -230,8 +230,8 @@ export const TrafficFlowsPage: React.FC = () => {
         {selected && (
           <div className="soc-panel p-4 space-y-3 text-xs sticky top-16">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <span className="font-semibold text-white">Flow #{selected.id} Inspector</span>
-              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-white">
+              <span className="font-semibold text-slate-50">Flow #{selected.id} Inspector</span>
+              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-50">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -242,7 +242,7 @@ export const TrafficFlowsPage: React.FC = () => {
             </div>
             <div className="space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between"><span className="text-slate-500">Source:</span><span className="text-cyan-300">{selected.src_ip}:{selected.src_port}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Dest:</span><span className="text-white">{selected.dst_ip}:{selected.dst_port}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Dest:</span><span className="text-slate-50">{selected.dst_ip}:{selected.dst_port}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Country:</span><span className="text-slate-200">{selected.country}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Protocol:</span><span className="text-slate-200">{selected.protocol} ({selected.tls_version})</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Process:</span><span className="text-slate-200">{selected.process_name} (PID {selected.pid})</span></div>
