@@ -92,8 +92,10 @@ class Config:
     JWT_PREAUTH_EXPIRES_MINUTES = 5
 
     # MFA (Fernet key for encrypting TOTP secrets at rest)
-    MFA_ENCRYPTION_KEY = os.getenv("MFA_ENCRYPTION_KEY") or _derive_dev_fernet_key(
-        "ztna-dev-mfa-encryption-seed"
+    # A copied .env.example placeholder counts as unset (it is not a valid Fernet key).
+    MFA_ENCRYPTION_KEY = (
+        os.getenv("MFA_ENCRYPTION_KEY", "").replace("replace-with-valid-fernet-base64-key", "")
+        or _derive_dev_fernet_key("ztna-dev-mfa-encryption-seed")
     )
     TOTP_ISSUER_NAME = os.getenv("TOTP_ISSUER_NAME", "ZTNA-ZeroTrust")
     TOTP_VALID_WINDOW = int(os.getenv("TOTP_VALID_WINDOW", "1"))

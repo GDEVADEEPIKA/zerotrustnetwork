@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, KeyRound, Lock, QrCode, ShieldCheck, User } from "lucide-react";
+import { AlertCircle, KeyRound, Lock, QrCode, ShieldCheck, User,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
 import { defaultFingerprintForUser, useAuth } from "../context/AuthContext";
 
@@ -23,7 +26,8 @@ export const LoginPage: React.FC = () => {
 
   const [step, setStep] = useState<"credentials" | "totp">("credentials");
   const [username, setUsername] = useState("admin");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("Demo@1234");
+  const [showPassword, setShowPassword] = useState(false);
   const [useTrustedDevice, setUseTrustedDevice] = useState(true);
 
   const [preAuthToken, setPreAuthToken] = useState("");
@@ -116,7 +120,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-2">
             <p className="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">
-              Demo Accounts
+              Demo Accounts (Password: <code className="text-cyan-400">Demo@1234</code>)
             </p>
             <div className="grid grid-cols-2 gap-1.5 text-slate-400">
               {["admin", "alice", "bob", "carol", "dave"].map((u) => (
@@ -125,7 +129,7 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setUsername(u);
-                    setPassword("");
+                    setPassword("Demo@1234");
                     setStep("credentials");
                     setError(null);
                   }}
@@ -185,12 +189,20 @@ export const LoginPage: React.FC = () => {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:border-cyan-500"
+                    className="w-full pl-9 pr-10 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:border-cyan-500"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-3 text-slate-500 hover:text-slate-300"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 

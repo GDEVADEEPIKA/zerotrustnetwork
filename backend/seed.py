@@ -1,7 +1,7 @@
 """Idempotent seed script for roles, permissions, demo users, devices, resources, and policies."""
 
 from backend.auth.service import hash_password
-from backend.auth.totp import encrypt_totp_secret, generate_totp_secret
+from backend.auth.totp import decrypt_totp_secret, encrypt_totp_secret, generate_totp_secret
 from backend.config import Config, DEFAULT_THRESHOLDS
 from backend.extensions import create_all_tables, db_session, init_engine
 from backend.models.identity import (
@@ -16,7 +16,8 @@ from backend.models.identity import (
 from datetime import timedelta
 import os
 import random
-import secrets
+
+from cryptography.fernet import InvalidToken
 
 from backend.models.network import IpThreatEntry, NetworkFlow, NetworkNode, NetworkRule
 from backend.models.policy import Policy, Resource
@@ -34,22 +35,27 @@ DEMO_TOTP_SEEDS = {
 }
 
 
+# Local demo only. Set DEMO_PASSWORD before hosting this anywhere public.
+DEFAULT_DEMO_PASSWORD = "Demo@1234"
+
+
 def seed_database(
     database_url: str | None = None,
     random_totp: bool = False,
     password: str | None = None,
-) -> dict[str, str]:
-    """Seed the database and return {username: password} for newly created users.
+) -> str:
+    """Seed the database. Returns the password set on the demo accounts.
 
-    No password is stored in the source. It comes from the `password` argument or
-    DEMO_PASSWORD; if neither is set, each new account gets its own random one.
+    Re-running also resets the demo accounts' password and clears any lockout, so an
+    old database never leaves you unable to sign in.
     """
-    password = password or os.getenv("DEMO_PASSWORD")
-    created: dict[str, str] = {}
+    password = password or os.getenv("DEMO_PASSWORD") or DEFAULT_DEMO_PASSWORD
     init_engine(database_url or Config.get_database_url())
     create_all_tables()
 
     with db_session() as db:
+        demo_pw_hash = hash_password(password)
+
         # 1. Permissions
         perm_defs = [
             ("resource:general:read", "Read general company resources"),
@@ -135,12 +141,10 @@ def seed_database(
         for username, email, role_name, fp_hash, dev_name, os_info in demo_users:
             user = db.query(User).filter(User.username == username).first()
             if not user:
-                user_pw = password or secrets.token_urlsafe(12)
-                created[username] = user_pw
                 user = User(
                     username=username,
                     email=email,
-                    password_hash=hash_password(user_pw),
+                    password_hash=demo_pw_hash,
                     role_id=roles_by_name[role_name].id,
                     is_active=True,
                     is_locked=False,
@@ -154,8 +158,22 @@ def seed_database(
                 )
                 db.add(user)
                 db.flush()
+            else:
+                user.password_hash = demo_pw_hash
+                user.is_active = True
+                user.is_locked = False
+                user.failed_attempts = 0
+                user.locked_until = None
 
             mfa = db.query(MfaSecret).filter(MfaSecret.user_id == user.id).first()
+            if mfa:
+                try:
+                    decrypt_totp_secret(mfa.encrypted_secret)
+                except InvalidToken:
+                    # The encryption key changed, so this secret is unusable: enrol again.
+                    db.delete(mfa)
+                    db.flush()
+                    mfa = None
             if not mfa:
                 # random_totp=True: every install gets its own secret, so two copies of the
                 # project never share an authenticator key. Fixed seeds are for tests only.
@@ -471,15 +489,15 @@ def seed_database(
                 mins_ago = int(((total - idx) / max(1, total)) * 18)
                 fl.timestamp = now - timedelta(minutes=mins_ago, seconds=random.randint(0, 55))
 
-    return created
+    return password
 
 
 if __name__ == "__main__":
-    new_accounts = seed_database(random_totp=True)
+    demo_password = seed_database(random_totp=True)
     print("Database seeded successfully.")
-    if new_accounts:
-        print("New demo accounts (save these now, they are not shown again):")
-        for username, user_password in new_accounts.items():
-            print(f"  - {username:<6} {user_password}")
-    else:
-        print("Demo accounts already exist; passwords unchanged.")
+    print(f"Demo accounts (password: {demo_password}):")
+    print("  - admin    (role: admin)")
+    print("  - alice    (role: employee)")
+    print("  - bob      (role: finance)")
+    print("  - carol    (role: hr)")
+    print("  - dave     (role: engineer)")

@@ -89,7 +89,7 @@ Open `http://localhost:5173` in your browser.
 ---
 
 ## Demo Accounts
-Passwords are not stored in the repository. `python -m backend.seed` generates a random one for each account and prints it once (or set `DEMO_PASSWORD` in `backend/.env` to choose your own). To reset them for the SQLite demo, delete the database file and seed again. Accounts start with `is_enrolled=False` so first login demonstrates **QR Code TOTP Enrollment**:
+All demo accounts use password **`Demo@1234`** (override with `DEMO_PASSWORD` in `backend/.env`). Re-running `python -m backend.seed` resets that password and unlocks the demo accounts. Accounts start with `is_enrolled=False` so first login demonstrates **QR Code TOTP Enrollment**:
 
 | Username | Role | Registered Device Fingerprint | Notes |
 | :--- | :--- | :--- | :--- |
