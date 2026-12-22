@@ -147,3 +147,40 @@ def test_attack_simulation_harness_full_suite(app_ctx):
     assert report["summary"]["ztna_on"]["detection_rate_pct"] == 100.0
     assert report["summary"]["ztna_on"]["blocking_rate_pct"] == 100.0
     assert report["summary"]["ztna_on"]["false_positive_rate_pct"] == 0.0
+
+
+def test_step_up_stays_valid_when_trust_score_fluctuates(app_ctx):
+    """A score dipping, recovering and dipping again must not re-prompt for TOTP."""
+    import time
+
+    _app, client = app_ctx
+    token, _ = login_demo_user(client, "bob", "unregistered-laptop", hour=12)
+
+    def heartbeat(hour):
+        r = client.post(
+            "/api/session/heartbeat",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Device-Fingerprint": "unregistered-laptop",
+                "X-Simulated-Hour": str(hour),
+            },
+        )
+        assert r.status_code == 200, r.get_json()
+        return r.get_json()["action_required"]
+
+    assert heartbeat(3) == "STEP_UP"  # 75 - 10 (off-hours) = 65
+
+    code = pyotp.TOTP(DEMO_TOTP_SEEDS["bob"]).at((int(time.time() // 30) + 1) * 30)
+    r = client.post(
+        "/api/auth/step-up",
+        json={"code": code},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Device-Fingerprint": "unregistered-laptop",
+        },
+    )
+    assert r.status_code == 200, r.get_json()
+
+    assert heartbeat(3) == "NONE"
+    assert heartbeat(12) == "NONE"  # recovers to 75
+    assert heartbeat(3) == "NONE"  # dips again: verification still counts
