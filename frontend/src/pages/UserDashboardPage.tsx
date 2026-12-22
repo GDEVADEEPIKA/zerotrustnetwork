@@ -1,213 +1,91 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Laptop, RefreshCw, Shield } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { FactorBreakdown } from "../components/FactorBreakdown";
-import { StatusBadge } from "../components/StatusBadge";
-import { TrustGauge } from "../components/TrustGauge";
-import { ResourceItem, TrustResult } from "../types";
+import { roleName, time } from "../labels";
+
+const BOX = "rounded-xl border border-slate-800 bg-slate-900/70 p-5";
+
+const Card: React.FC<{ title: string; value: React.ReactNode; note: React.ReactNode }> = ({ title, value, note }) => (
+  <div className={BOX}>
+    <p className="text-xs text-slate-500">{title}</p>
+    <p className="text-2xl font-bold text-slate-50 my-1">{value}</p>
+    <p className="text-xs text-slate-400">{note}</p>
+  </div>
+);
 
 export const UserDashboardPage: React.FC = () => {
-  const { token, user, session, trust, simContext } = useAuth();
-  const [resources, setResources] = useState<ResourceItem[]>([]);
-  const [liveTrust, setLiveTrust] = useState<TrustResult | null>(trust);
-  const [history, setHistory] = useState<Array<{ score: number; created_at: string }>>([]);
-  const [devices, setDevices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { token, simContext, verifiedCount } = useAuth();
+  const [data, setData] = useState<any>(null);
+  const [now, setNow] = useState(Date.now());
 
-  const loadDashboard = async () => {
-    if (!token) return;
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
-      const res = await apiRequest<{
-        resources: ResourceItem[];
-        trust: TrustResult;
-        trust_history: Array<{ score: number; created_at: string }>;
-        devices: any[];
-      }>("/api/resources", { token, simContext });
-      setResources(res.resources);
-      setLiveTrust(res.trust);
-      setHistory(res.trust_history || []);
-      setDevices(res.devices || []);
-    } finally {
-      setLoading(false);
+      setData(await apiRequest("/api/resources", { token, simContext }));
+    } catch {
+      // a code request opens its own box
     }
-  };
+  }, [token, simContext]);
 
   useEffect(() => {
-    loadDashboard();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, simContext, trust?.score]);
+    load();
+    const refresh = setInterval(load, 15000);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(clock);
+    };
+  }, [load, verifiedCount]);
 
-  const displayedTrust = trust || liveTrust;
-  const score = displayedTrust?.score ?? session?.trust_score ?? 100;
-  const decision =
-    displayedTrust?.decision ??
-    (score >= 70 ? "ALLOW" : score >= 40 ? "STEP-UP" : "DENY");
+  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+
+  const me = data.me;
+  const secondsLeft = me.next_totp_due_at
+    ? Math.max(0, Math.floor((new Date(me.next_totp_due_at).getTime() - now) / 1000))
+    : 0;
+  const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-50">User Security Posture</h2>
-          <p className="text-sm text-slate-400">
-            Real-time continuous trust evaluation for{" "}
-            <span className="text-slate-200 font-medium">{user?.username}</span>
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-50">{me.full_name}</h2>
+        <p className="text-sm text-slate-400">{roleName(me.role)} · signed in with password and code</p>
+      </div>
+
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Card title="Trust score" value={`${me.trust_score} / 100`} note="Only goes down. Ask the admin to reset it." />
+        <Card
+          title="IP address"
+          value={me.ip_ok ? "OK" : <span className="text-[#dc2626]">Not registered</span>}
+          note={`Registered ${me.registered_ip} · now ${me.current_ip} · mismatches: ${me.ip_mismatch_count}`}
+        />
+        <Card title="Next code check in" value={countdown} note={`Last code: ${time(me.last_totp_verified_at)} · next: ${time(me.next_totp_due_at)}`} />
+      </div>
+
+      <section className={BOX}>
+        <div className="flex justify-between mb-2">
+          <h3 className="text-sm font-semibold text-slate-50">Resources</h3>
+          <Link to="/resources" className="text-xs underline">Open a resource</Link>
+        </div>
+        {data.resources.map((r: any) => (
+          <div key={r.slug} className="flex justify-between gap-3 text-sm py-2 border-b border-slate-800">
+            <span>{r.name}</span>
+            <span className="text-xs">
+              needs {r.required_trust_score} ·{" "}
+              <b className={r.allowed ? "" : "text-[#dc2626]"}>{r.allowed ? "Allowed" : "Denied"}</b>
+            </span>
+          </div>
+        ))}
+      </section>
+
+      <section className={BOX}>
+        <h3 className="text-sm font-semibold text-slate-50 mb-2">My recent activity</h3>
+        {data.activity.map((a: any) => (
+          <p key={a.id} className="text-xs py-1 border-b border-slate-800">
+            <span className="text-slate-500">{time(a.timestamp)}</span> — {a.reason || a.event_type}
           </p>
-        </div>
-        <button
-          onClick={loadDashboard}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          Re-evaluate Trust
-        </button>
-      </div>
-
-      {/* Top Grid: Gauge + Session Info + Trust History */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col items-center justify-center">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-            Live Trust Score
-          </h3>
-          <TrustGauge score={score} decision={decision} />
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Active Session Context
-            </h3>
-            {session && <StatusBadge value={session.status} />}
-          </div>
-          <dl className="grid grid-cols-2 gap-y-2.5 gap-x-3 text-xs">
-            <dt className="text-slate-500">Observed IP</dt>
-            <dd className="text-slate-200 font-mono">{simContext.ip_address}</dd>
-            <dt className="text-slate-500">Geo Location</dt>
-            <dd className="text-slate-200">{simContext.geo_country}</dd>
-            <dt className="text-slate-500">Device Fingerprint</dt>
-            <dd className="text-slate-200 font-mono truncate" title={simContext.device_fingerprint}>
-              {simContext.device_fingerprint}
-            </dd>
-            <dt className="text-slate-500">Allowed Hours</dt>
-            <dd className="text-slate-200">
-              {String(user?.normal_hours_start ?? 8).padStart(2, "0")}:00 –{" "}
-              {String(user?.normal_hours_end ?? 20).padStart(2, "0")}:00
-            </dd>
-            <dt className="text-slate-500">Registered Devices</dt>
-            <dd className="text-slate-200 flex items-center gap-1">
-              <Laptop className="w-3.5 h-3.5 text-cyan-400" />
-              {devices.filter((d) => d.is_trusted && !d.is_revoked).length} trusted
-            </dd>
-          </dl>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-            Session Trust Trend
-          </h3>
-          <div className="flex-1 min-h-[160px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={
-                  history.length > 0
-                    ? history.map((h) => ({
-                        time: new Date(h.created_at).toLocaleTimeString(),
-                        score: h.score,
-                      }))
-                    : [{ time: "Now", score }]
-                }
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
-                <XAxis dataKey="time" stroke="#737373" fontSize={10} />
-                <YAxis domain={[0, 100]} stroke="#737373" fontSize={10} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#f5f5f5",
-                    borderColor: "#d4d4d4",
-                    fontSize: "12px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="score"
-                  stroke="#262626"
-                  fill="#262626"
-                  fillOpacity={0.2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Factor Breakdown + Permitted Resources */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <h3 className="text-sm font-semibold text-slate-50 mb-3 flex items-center gap-2">
-            <Shield className="w-4 h-4 text-cyan-400" />
-            Trust Score Explainability (Factor Breakdown)
-          </h3>
-          <FactorBreakdown factors={displayedTrust?.factors || []} />
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-slate-50">
-                Available Resources ({resources.filter((r) => r.rbac_allowed).length} Permitted by RBAC)
-              </h3>
-              <Link
-                to="/resources"
-                className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 font-medium"
-              >
-                Open Access Console <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {resources.map((r) => (
-                <div
-                  key={r.slug}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-950/60 border border-slate-800"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-100 truncate">
-                      {r.name}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Min Trust: {r.effective_threshold} • {r.category}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <StatusBadge value={r.sensitivity_level} />
-                    <StatusBadge
-                      value={
-                        !r.rbac_allowed || !r.policy_allowed
-                          ? "DENY"
-                          : score >= r.effective_threshold
-                          ? "ALLOW"
-                          : score >= 40
-                          ? "STEP-UP"
-                          : "DENY"
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+        ))}
+      </section>
     </div>
   );
 };

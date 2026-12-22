@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 import re
 from typing import Any, Dict, Optional, Tuple
 
+from backend.config import Config
+
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,64}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 TOTP_CODE_RE = re.compile(r"^\d{6}$")
@@ -69,13 +71,11 @@ def extract_request_context(req, body: Optional[Dict[str, Any]] = None) -> Dict[
     body = body or {}
     ctx_payload = body.get("context") if isinstance(body.get("context"), dict) else {}
 
-    ip_address = (
-        ctx_payload.get("ip_address")
-        or req.headers.get("X-Simulated-IP")
-        or req.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or req.remote_addr
-        or "127.0.0.1"
-    )[:64]
+    # The real network address. X-Forwarded-For is never trusted (anyone can fake it).
+    simulated_ip = None
+    if Config.ALLOW_IP_SIMULATION:
+        simulated_ip = ctx_payload.get("ip_address") or req.headers.get("X-Simulated-IP")
+    ip_address = str(simulated_ip or req.remote_addr or "127.0.0.1")[:64]
 
     device_fingerprint = str(
         ctx_payload.get("device_fingerprint")

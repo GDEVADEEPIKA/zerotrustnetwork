@@ -5,11 +5,15 @@
 
 ---
 
+**New here? Read [HOW_IT_WORKS.md](HOW_IT_WORKS.md) first. It explains the project in simple words.**
+
+---
+
 ## Key Capabilities
 - **Two-Stage Authentication + RFC 6238 TOTP MFA**: `bcrypt` password verification, QR code authenticator enrollment (`pyotp` + `qrcode`), Fernet-encrypted MFA secrets at rest, `±1` time-step window with replay prevention, and 5-attempt account lockout with admin unlock.
-- **Pluggable Policy Decision Point (PDP)**: Strict RBAC (`roles` → `permissions`) combined with priority-ordered JSON policies (time windows, trusted device requirements, category/sensitivity trust floors) structured behind an OPA-compatible `PolicyEvaluator` interface.
-- **Explainable Dynamic Trust Engine (0–100)**: Evaluates device registration (`-25`), new IP/location (`-15`), impossible travel via Haversine geo-velocity (`-40`), off-hours access (`-10`), recent failed auth attempts (`-5` each, max `-20`), behavioral anomalies (`-30` max), and session token reuse/idleness (`-20` max).
-- **Adaptive Enforcement & Continuous Authentication**: Per-request PEP decorator (`@ztna_protect`) + 15-second frontend heartbeat. Decisions adaptively return `ALLOW`, `STEP-UP` (modal TOTP prompt), or `DENY`, escalating mid-session hijacks or privilege misuse from `RESTRICTED` to `TERMINATED`.
+- **Department access**: IT, Financial and Technical Support each open only their own 3 resources; new users need admin approval.
+- **Lasting trust score**: -10 for an unregistered IP, -10 for another department; only the admin can restore it.
+- **Continuous authentication**: a new 6-digit code every 30 minutes, enforced on the server.
 - **Attack Simulation & Evaluation Harness**: Built-in controlled test suite comparing **ZTNA ON** vs **Traditional Login-Only** across Brute-Force, TOTP Replay, Stolen Session, Privilege Escalation, Request Flood, and Impossible Travel.
 
 ---
@@ -89,15 +93,16 @@ Open `http://localhost:5173` in your browser.
 ---
 
 ## Demo Accounts
-All demo accounts use password **`Demo@1234`** and start with `is_enrolled=False` so first login demonstrates **QR Code TOTP Enrollment**:
+Password for all: **`Demo@1234`**. First sign-in shows the QR code.
 
-| Username | Role | Registered Device Fingerprint | Notes |
-| :--- | :--- | :--- | :--- |
-| `admin` | `admin` | `fp-admin-workstation` | Unlocks Admin Dashboard, Manage ZTNA, Audit Logs, Attack Simulation |
-| `alice` | `employee` | `fp-alice-laptop` | General resources only |
-| `bob` | `finance` | `fp-bob-laptop` | Finance resources (business hours 08:00–20:00, high/critical trust) |
-| `carol` | `hr` | `fp-carol-laptop` | HR Leave & Onboarding Portal |
-| `dave` | `engineer` | `fp-dave-laptop` | Engineering Wiki & Production K8s Vault |
+| Username | Role |
+| :--- | :--- |
+| `admin` | Admin |
+| `alice`, `dave` | IT Support |
+| `bob` | Financial Support |
+| `carol` | Technical Support |
+
+Upgrading from the older version? Delete `backend/ztna_dev.db` and run `python -m backend.seed` again.
 
 ---
 

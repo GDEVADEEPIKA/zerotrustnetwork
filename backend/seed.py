@@ -1,5 +1,6 @@
 """Idempotent seed script for roles, permissions, demo users, devices, resources, and policies."""
 
+from backend.access_rules import ADMIN_ROLE, APPROVED, DEPARTMENTS, RESOURCES
 from backend.auth.service import hash_password
 from backend.auth.totp import encrypt_totp_secret, generate_totp_secret
 from backend.config import Config, DEFAULT_THRESHOLDS
@@ -23,6 +24,8 @@ from backend.network.telemetry import emit_flow_burst
 # Deterministic dev-only base32 TOTP seeds (stored encrypted in DB via Fernet).
 # Users start with is_enrolled=False so first-time login demonstrates QR enrollment,
 # while automated tests can compute valid TOTP codes deterministically if needed.
+ADMIN_PERMISSION = "admin:manage"
+
 DEMO_TOTP_SEEDS = {
     "admin": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
     "alice": "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU",
@@ -37,17 +40,10 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
     create_all_tables()
 
     with db_session() as db:
-        # 1. Permissions
-        perm_defs = [
-            ("resource:general:read", "Read general company resources"),
-            ("resource:directory:read", "View corporate employee directory"),
-            ("resource:eng:read", "Read engineering documentation"),
-            ("resource:eng:secrets", "Access production engineering credentials"),
-            ("resource:hr:read", "Access HR portal and personnel records"),
-            ("resource:finance:read", "Read financial forecasts and reports"),
-            ("resource:finance:payroll", "Access payroll and tax disbursement ledger"),
-            ("admin:manage", "Manage ZTNA policies, users, devices, and audit logs"),
-        ]
+        # 1. Permissions: one per department, plus admin
+        perm_defs = [(f"resource:{code}:read", f"Open {label} resources")
+                     for code, label in DEPARTMENTS.items()]
+        perm_defs.append((ADMIN_PERMISSION, "Manage users, policies and logs"))
         perms_by_code = {}
         for code, desc in perm_defs:
             perm = db.query(Permission).filter(Permission.code == code).first()
@@ -57,39 +53,11 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
                 db.flush()
             perms_by_code[code] = perm
 
-        # 2. Roles & Role-Permission mappings
+        # 2. Roles: each department holds only its own permission; admin holds all
         role_defs = {
-            "employee": (
-                "Standard corporate employee",
-                ["resource:general:read", "resource:directory:read"],
-            ),
-            "engineer": (
-                "Software & infrastructure engineer",
-                [
-                    "resource:general:read",
-                    "resource:directory:read",
-                    "resource:eng:read",
-                    "resource:eng:secrets",
-                ],
-            ),
-            "hr": (
-                "Human Resources specialist",
-                ["resource:general:read", "resource:directory:read", "resource:hr:read"],
-            ),
-            "finance": (
-                "Finance & payroll analyst",
-                [
-                    "resource:general:read",
-                    "resource:directory:read",
-                    "resource:finance:read",
-                    "resource:finance:payroll",
-                ],
-            ),
-            "admin": (
-                "Zero Trust security administrator",
-                list(perms_by_code.keys()),
-            ),
+            code: (label, [f"resource:{code}:read"]) for code, label in DEPARTMENTS.items()
         }
+        role_defs[ADMIN_ROLE] = ("Security administrator", list(perms_by_code))
         roles_by_name = {}
         for role_name, (desc, perm_codes) in role_defs.items():
             role = db.query(Role).filter(Role.name == role_name).first()
@@ -97,47 +65,34 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
                 role = Role(name=role_name, description=desc)
                 db.add(role)
                 db.flush()
-            for p_code in perm_codes:
-                p = perms_by_code[p_code]
-                exists = (
-                    db.query(RolePermission)
-                    .filter(
-                        RolePermission.role_id == role.id,
-                        RolePermission.permission_id == p.id,
-                    )
-                    .first()
-                )
-                if not exists:
-                    db.add(RolePermission(role_id=role.id, permission_id=p.id))
+                for p_code in perm_codes:
+                    db.add(RolePermission(role_id=role.id, permission_id=perms_by_code[p_code].id))
             roles_by_name[role_name] = role
 
-        # 3. Demo Users + Encrypted MFA Secrets + Trusted Devices
+        # 3. Demo users (already approved) with encrypted MFA secrets
         demo_users = [
-            ("admin", "admin@ztna.local", "admin", "fp-admin-workstation", "Admin SecOps Workstation", "Windows 11 Enterprise"),
-            ("alice", "alice@ztna.local", "employee", "fp-alice-laptop", "Alice Corporate Laptop", "macOS 15.1"),
-            ("bob", "bob@ztna.local", "finance", "fp-bob-laptop", "Bob Finance ThinkPad", "Windows 11 Pro"),
-            ("carol", "carol@ztna.local", "hr", "fp-carol-laptop", "Carol HR MacBook", "macOS 15.0"),
-            ("dave", "dave@ztna.local", "engineer", "fp-dave-laptop", "Dave Linux DevBox", "Ubuntu 24.04 LTS"),
+            ("admin", "Asha Admin", ADMIN_ROLE, "fp-admin-workstation"),
+            ("alice", "Alice", "it_support", "fp-alice-laptop"),
+            ("bob", "Bob", "financial_support", "fp-bob-laptop"),
+            ("carol", "Carol", "technical_support", "fp-carol-laptop"),
+            ("dave", "Dave", "it_support", "fp-dave-laptop"),
         ]
         demo_pw_hash = hash_password("Demo@1234")
 
-        for username, email, role_name, fp_hash, dev_name, os_info in demo_users:
+        for username, full_name, role_name, fp_hash in demo_users:
             user = db.query(User).filter(User.username == username).first()
             if not user:
                 user = User(
                     username=username,
-                    email=email,
+                    email=f"{username}@ztna.local",
+                    full_name=full_name,
                     password_hash=demo_pw_hash,
                     role_id=roles_by_name[role_name].id,
-                    is_active=True,
-                    is_locked=False,
-                    failed_attempts=0,
+                    status=APPROVED,
+                    registered_ip="127.0.0.1",
+                    trust_score=100,
                     normal_hours_start=8,
                     normal_hours_end=20,
-                    baseline_ip="127.0.0.1",
-                    baseline_country="IN",
-                    baseline_lat=12.9716,
-                    baseline_lon=77.5946,
                 )
                 db.add(user)
                 db.flush()
@@ -166,184 +121,44 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
                     Device(
                         user_id=user.id,
                         fingerprint_hash=fp_hash,
-                        device_name=dev_name,
-                        os_info=os_info,
+                        device_name=f"{full_name} laptop",
+                        os_info="Managed computer",
                         is_trusted=True,
                         is_revoked=False,
                         last_seen_at=utcnow(),
                     )
                 )
 
-        # 4. Protected Resources (8 resources across LOW, MEDIUM, HIGH, CRITICAL)
-        resource_defs = [
-            (
-                "Company Handbook",
-                "company-handbook",
-                "general",
-                "resource:general:read",
-                "LOW",
-                0,
-                "Corporate policies, code of conduct, and security hygiene guidelines.",
-                "ZTNA Handbook v2.4: All endpoints verify continuous device posture and session trust.",
-            ),
-            (
-                "Internal Engineering Wiki",
-                "engineering-wiki",
-                "engineering",
-                "resource:eng:read",
-                "LOW",
-                0,
-                "Architecture blueprints, CI/CD runbooks, and service topology.",
-                "Service Mesh Runbook: mTLS enforced across internal microservices with OPA policy sidecars.",
-            ),
-            (
-                "Corporate Employee Directory",
-                "employee-directory",
-                "general",
-                "resource:directory:read",
-                "MEDIUM",
-                5,
-                "Internal staff contact directory and organizational chart.",
-                "Directory Snapshot: 420 active staff across Engineering, Finance, HR, and SecOps.",
-            ),
-            (
-                "HR Leave & Onboarding Portal",
-                "hr-leave-portal",
-                "hr",
-                "resource:hr:read",
-                "MEDIUM",
-                5,
-                "Employee leave balances, onboarding workflows, and appraisal schedules.",
-                "HR Queue: 4 pending onboarding clearances; PII masking enabled for non-HR exports.",
-            ),
-            (
-                "Quarterly Revenue Forecast",
-                "q4-revenue-forecast",
-                "finance",
-                "resource:finance:read",
-                "HIGH",
-                10,
-                "Confidential Q4 ARR projections, operating margins, and board slides.",
-                "CONFIDENTIAL [Finance]: Projected Q4 ARR $18.4M (+22% YoY), Gross Margin 78.5%.",
-            ),
-            (
-                "Production Kubernetes Vault",
-                "prod-k8s-credentials",
-                "engineering",
-                "resource:eng:secrets",
-                "HIGH",
-                10,
-                "Ephemeral cluster kubeconfig and production namespace deployment tokens.",
-                "K8s Ephemeral Token Lease: cluster=prod-ap-south-1, ttl=15m, audit=strict.",
-            ),
-            (
-                "Executive Payroll & Tax Ledger",
-                "payroll-ledger",
-                "finance",
-                "resource:finance:payroll",
-                "CRITICAL",
-                15,
-                "Direct deposit routing, executive compensation, and statutory tax filings.",
-                "RESTRICTED [CRITICAL]: Payroll Batch #2026-12 verified; dual-control audit active.",
-            ),
-            (
-                "ZTNA Root Policy & Key Vault",
-                "ztna-policy-vault",
-                "admin",
-                "admin:manage",
-                "CRITICAL",
-                15,
-                "Master trust thresholds, MFA Fernet key metadata, and enforcement rules.",
-                "SECOPS ROOT VAULT: Continuous authentication interval=15s, PEP enforcement=STRICT.",
-            ),
-        ]
-        for name, slug, cat, perm, sens, offset, desc, preview in resource_defs:
-            res = db.query(Resource).filter(Resource.slug == slug).first()
-            if not res:
+        # 4. The nine protected resources (list lives in access_rules.py)
+        for name, slug, dept, min_score, preview in RESOURCES:
+            if not db.query(Resource).filter(Resource.slug == slug).first():
                 db.add(
                     Resource(
                         name=name,
                         slug=slug,
-                        category=cat,
-                        required_permission=perm,
-                        sensitivity_level=sens,
-                        min_trust_offset=offset,
-                        description=desc,
+                        category=dept,
+                        department=dept,
+                        required_permission=f"resource:{dept}:read",
+                        required_trust_score=min_score,
+                        sensitivity_level={70: "MEDIUM", 75: "HIGH"}.get(min_score, "CRITICAL"),
+                        description=f"{DEPARTMENTS[dept]} resource. Needs trust {min_score}.",
                         content_preview=preview,
                         is_active=True,
                     )
                 )
 
-        # 5. Policies + Adaptive Threshold Config
-        policy_defs = [
-            (
-                "__trust_thresholds__",
-                "Global adaptive trust decision thresholds (admin-configurable)",
-                "ALLOW",
-                0,
-                DEFAULT_THRESHOLDS,
-            ),
-            (
-                "finance-business-hours",
-                "Finance resources only for finance/admin roles, trust >= 70, business hours (08:00-20:00)",
-                "ALLOW",
-                10,
-                {
-                    "categories": ["finance"],
-                    "allowed_roles": ["finance", "admin"],
-                    "min_trust": 70,
-                    "allowed_hours": [8, 20],
-                    "require_registered_device": False,
-                },
-            ),
-            (
-                "critical-registered-device",
-                "Critical sensitivity resources require registered trusted device and trust >= 85",
-                "ALLOW",
-                20,
-                {
-                    "sensitivities": ["CRITICAL"],
-                    "min_trust": 85,
-                    "require_registered_device": True,
-                },
-            ),
-            (
-                "admin-strict-ztna",
-                "Admin resources restricted to admin role with registered device and trust >= 85",
-                "ALLOW",
-                15,
-                {
-                    "categories": ["admin"],
-                    "allowed_roles": ["admin"],
-                    "min_trust": 85,
-                    "require_registered_device": True,
-                },
-            ),
-            (
-                "hr-confidential-access",
-                "HR portal restricted to HR and Admin roles with minimum trust 75",
-                "ALLOW",
-                30,
-                {
-                    "categories": ["hr"],
-                    "allowed_roles": ["hr", "admin"],
-                    "min_trust": 75,
-                },
-            ),
-        ]
-        for name, desc, effect, priority, rules in policy_defs:
-            pol = db.query(Policy).filter(Policy.name == name).first()
-            if not pol:
-                db.add(
-                    Policy(
-                        name=name,
-                        description=desc,
-                        effect=effect,
-                        priority=priority,
-                        rules_json=rules,
-                        is_active=True,
-                    )
+        # 5. Threshold settings (the admin can add blocking policies on the Policies screen)
+        if not db.query(Policy).filter(Policy.name == "__trust_thresholds__").first():
+            db.add(
+                Policy(
+                    name="__trust_thresholds__",
+                    description="Session monitoring thresholds",
+                    effect="ALLOW",
+                    priority=0,
+                    rules_json=DEFAULT_THRESHOLDS,
+                    is_active=True,
                 )
+            )
 
         # 6. Network Firewall & Micro-Segmentation CIDR Rules
         rule_defs = [
@@ -464,8 +279,8 @@ if __name__ == "__main__":
     seed_database(random_totp=True)
     print("Database seeded successfully.")
     print("Demo accounts (password: Demo@1234):")
-    print("  - admin    (role: admin)")
-    print("  - alice    (role: employee)")
-    print("  - bob      (role: finance)")
-    print("  - carol    (role: hr)")
-    print("  - dave     (role: engineer)")
+    print("  - admin  (Admin)")
+    print("  - alice  (IT Support)")
+    print("  - bob    (Financial Support)")
+    print("  - carol  (Technical Support)")
+    print("  - dave   (IT Support)")

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { KeyRound, Laptop, Plus, ShieldCheck, Sliders, Trash2, Unlock, Users } from "lucide-react";
+import { Check, KeyRound, Laptop, ShieldCheck, Sliders, Trash2, Users } from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge } from "../components/StatusBadge";
+import { UsersPanel } from "../components/UsersPanel";
 
 type TabKey = "users" | "devices" | "roles" | "policies";
 
@@ -24,12 +25,6 @@ export const AdminManagePage: React.FC = () => {
   const [banner, setBanner] = useState<string | null>(null);
 
   // Forms
-  const [newUser, setNewUser] = useState({
-    username: "",
-    email: "",
-    password: "",
-    role: "employee",
-  });
   const [newDevice, setNewDevice] = useState({
     user_id: "",
     fingerprint_hash: "",
@@ -42,7 +37,7 @@ export const AdminManagePage: React.FC = () => {
     effect: "ALLOW",
     priority: 50,
     rulesText: JSON.stringify(
-      { categories: ["finance"], allowed_roles: ["finance", "admin"], min_trust: 75 },
+      { categories: ["financial_support"], allowed_hours: [8, 20] },
       null,
       2
     ),
@@ -75,39 +70,6 @@ export const AdminManagePage: React.FC = () => {
   const showMsg = (msg: string) => {
     setBanner(msg);
     setTimeout(() => setBanner(null), 4000);
-  };
-
-  const handleUnlock = async (id: number) => {
-    await apiRequest(`/api/admin/users/${id}/unlock`, { method: "POST", token, simContext });
-    showMsg("Account unlocked.");
-    loadAll();
-  };
-
-  const handleResetMfa = async (id: number) => {
-    await apiRequest(`/api/admin/users/${id}/reset-mfa`, {
-      method: "POST",
-      token,
-      simContext,
-    });
-    showMsg("MFA enrollment reset; user will see QR enrollment on next login.");
-    loadAll();
-  };
-
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiRequest("/api/admin/users", {
-        method: "POST",
-        token,
-        simContext,
-        body: newUser,
-      });
-      setNewUser({ username: "", email: "", password: "", role: "employee" });
-      showMsg("User created.");
-      loadAll();
-    } catch (err) {
-      showMsg(err instanceof ApiError ? err.message : "Failed to create user.");
-    }
   };
 
   const handleRegisterDevice = async (e: React.FormEvent) => {
@@ -220,9 +182,9 @@ export const AdminManagePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-50">ZTNA Administration Console</h2>
+        <h2 className="text-2xl font-bold text-slate-50">Users and Settings</h2>
         <p className="text-sm text-slate-400">
-          Manage identities, devices, RBAC permissions, JSON policies, and trust thresholds
+          Approve people, change roles, and manage devices and policies
         </p>
       </div>
 
@@ -233,120 +195,20 @@ export const AdminManagePage: React.FC = () => {
       )}
 
       <div className="flex flex-wrap gap-2">
-        {tabBtn("users", "Users & Unlock", Users)}
+        {tabBtn("users", "All Users", Users)}
         {tabBtn("devices", "Devices", Laptop)}
-        {tabBtn("roles", "Roles & RBAC", KeyRound)}
-        {tabBtn("policies", "Policies & Thresholds", Sliders)}
+        {tabBtn("roles", "Permissions", KeyRound)}
+        {tabBtn("policies", "Policies", Sliders)}
+        {users.some((u) => u.low_trust) && (
+          <button onClick={() => setTab("users")} className="inline-flex items-center gap-1 text-xs font-semibold text-[#dc2626]">
+            <Check className="w-4 h-4" strokeWidth={3} />
+            {users.filter((u) => u.low_trust).length} low trust
+          </button>
+        )}
       </div>
 
       {/* USERS TAB */}
-      {tab === "users" && (
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5 overflow-x-auto">
-            <h3 className="text-sm font-semibold text-slate-50 mb-3">Registered Users</h3>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
-                  <th className="py-2 pr-3">User</th>
-                  <th className="py-2 pr-3">Role</th>
-                  <th className="py-2 pr-3">MFA</th>
-                  <th className="py-2 pr-3">Lock State</th>
-                  <th className="py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-3 pr-3">
-                      <p className="font-semibold text-slate-50">{u.username}</p>
-                      <p className="text-slate-500">{u.email}</p>
-                    </td>
-                    <td className="py-3 pr-3 uppercase text-cyan-400 font-semibold">
-                      {u.role}
-                    </td>
-                    <td className="py-3 pr-3">
-                      <StatusBadge value={u.mfa_enrolled ? "ALLOW" : "STEP-UP"} />
-                    </td>
-                    <td className="py-3 pr-3">
-                      {u.is_locked ? (
-                        <StatusBadge value="DENY" />
-                      ) : (
-                        <span className="text-emerald-400">Active ({u.failed_attempts} fails)</span>
-                      )}
-                    </td>
-                    <td className="py-3 text-right space-x-2">
-                      {u.is_locked && (
-                        <button
-                          onClick={() => handleUnlock(u.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                        >
-                          <Unlock className="w-3 h-3" /> Unlock
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleResetMfa(u.id)}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
-                      >
-                        Reset MFA
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <form
-            onSubmit={handleCreateUser}
-            className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
-          >
-            <h3 className="text-sm font-semibold text-slate-50 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-cyan-400" /> Create User
-            </h3>
-            <input
-              type="text"
-              required
-              placeholder="Username"
-              value={newUser.username}
-              onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
-            />
-            <input
-              type="email"
-              required
-              placeholder="Email"
-              value={newUser.email}
-              onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
-            />
-            <input
-              type="password"
-              required
-              placeholder="Password (min 8 chars)"
-              value={newUser.password}
-              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
-            />
-            <select
-              value={newUser.role}
-              onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-50"
-            >
-              {roles.map((r) => (
-                <option key={r.id} value={r.name}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="w-full py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs"
-            >
-              Add User
-            </button>
-          </form>
-        </div>
-      )}
+      {tab === "users" && <UsersPanel onChange={loadAll} />}
 
       {/* DEVICES TAB */}
       {tab === "devices" && (

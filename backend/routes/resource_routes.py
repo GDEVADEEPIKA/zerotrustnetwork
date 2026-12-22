@@ -1,14 +1,16 @@
 """Protected Resource & User Dashboard REST API routes."""
 
+from datetime import timedelta
+
 from flask import Blueprint, g, jsonify
 
 from backend.access_controller.controller import ResourceAccessController
-from backend.models.identity import Device
+from backend.access_rules import ADMIN_ROLE, UNREGISTERED_IP
+from backend.audit.logger import AuditService
+from backend.config import Config
 from backend.models.policy import Resource
-from backend.models.telemetry import TrustHistory
-from backend.pdp.service import default_pdp
+from backend.models.telemetry import AuditLog, TrustScoreEvent
 from backend.pep.middleware import ztna_protect
-from backend.trust_engine.calculator import TrustEngine
 from backend.utils.validation import validate_slug
 
 resource_bp = Blueprint("resources", __name__, url_prefix="/api/resources")
@@ -17,113 +19,68 @@ resource_bp = Blueprint("resources", __name__, url_prefix="/api/resources")
 @resource_bp.get("")
 @ztna_protect()
 def list_resources():
+    """Everything the user dashboard needs. Only the user's own department is listed."""
     db = g.db
     user = g.current_user
     session = g.current_session
-    context = g.request_context
-    thresholds = default_pdp.get_thresholds(db)
-    trust_result = TrustEngine.evaluate_session(
-        db,
-        user=user,
-        session=session,
-        context=context,
-        thresholds=thresholds,
-        trigger_source="DASHBOARD_VIEW",
-        record_history=False,
-    )
+    role = user.role.name if user.role else ""
+    ip_address = g.request_context["ip_address"]
 
-    user_perms = {p.code for p in (user.role.permissions if user.role else [])}
-    resources = (
-        db.query(Resource)
-        .filter(Resource.is_active.is_(True))
-        .order_by(Resource.min_trust_offset.asc(), Resource.id.asc())
-        .all()
-    )
-    allow_base = int(thresholds.get("allow_threshold", 70))
+    query = db.query(Resource).filter(Resource.is_active.is_(True))
+    if role != ADMIN_ROLE:
+        query = query.filter(Resource.department == role)
 
     items = []
-    for res in resources:
-        pdp_ctx = dict(context)
-        pdp_ctx["device_trusted"] = trust_result["device_trusted"]
-        pdp_dec = default_pdp.evaluate_access(db, user=user, resource=res, context=pdp_ctx)
-        eff_threshold = min(
-            98,
-            max(
-                allow_base + int(res.min_trust_offset or 0),
-                int(pdp_dec.required_min_trust or 0),
-            ),
-        )
+    for res in query.order_by(Resource.department, Resource.required_trust_score).all():
+        allowed = user.trust_score >= res.required_trust_score and ip_address == user.registered_ip
         items.append(
             {
-                "id": res.id,
                 "name": res.name,
                 "slug": res.slug,
-                "category": res.category,
-                "sensitivity_level": res.sensitivity_level,
-                "required_permission": res.required_permission,
-                "min_trust_offset": res.min_trust_offset,
-                "effective_threshold": eff_threshold,
-                "description": res.description,
-                "rbac_allowed": res.required_permission in user_perms,
-                "policy_allowed": pdp_dec.allowed,
-                "policy_reason": pdp_dec.reason,
+                "department": res.department,
+                "required_trust_score": res.required_trust_score,
+                "allowed": allowed,
             }
         )
 
-    devices = (
-        db.query(Device)
-        .filter(Device.user_id == user.id)
-        .order_by(Device.id.asc())
+    activity = (
+        db.query(AuditLog)
+        .filter(AuditLog.user_id == user.id)
+        .order_by(AuditLog.id.desc())
+        .limit(10)
         .all()
     )
-    recent_history = (
-        db.query(TrustHistory)
-        .filter(TrustHistory.session_id == session.id)
-        .order_by(TrustHistory.id.desc())
-        .limit(12)
-        .all()
+    mismatches = (
+        db.query(TrustScoreEvent)
+        .filter(TrustScoreEvent.user_id == user.id, TrustScoreEvent.event_type == UNREGISTERED_IP)
+        .count()
+    )
+    last_code = session.last_totp_verified_at
+    next_code = (
+        last_code + timedelta(minutes=Config.TOTP_REVALIDATION_MINUTES) if last_code else None
     )
 
     return jsonify(
         {
             "resources": items,
-            "trust": trust_result,
-            "thresholds": thresholds,
-            "session": {
-                "id": session.id,
-                "status": session.status,
-                "trust_score": session.current_trust_score,
-                "ip_address": session.ip_address,
-                "geo_country": session.geo_country,
-                "device_fingerprint": session.device_fingerprint,
-                "last_activity_at": session.last_activity_at.isoformat() + "Z",
+            "me": {
+                "full_name": user.full_name or user.username,
+                "role": role,
+                "trust_score": user.trust_score,
+                "registered_ip": user.registered_ip,
+                "current_ip": ip_address,
+                "ip_ok": ip_address == user.registered_ip,
+                "ip_mismatch_count": mismatches,
+                "last_totp_verified_at": last_code.isoformat() + "Z" if last_code else None,
+                "next_totp_due_at": next_code.isoformat() + "Z" if next_code else None,
             },
-            "devices": [
-                {
-                    "id": d.id,
-                    "device_name": d.device_name,
-                    "fingerprint_hash": d.fingerprint_hash,
-                    "os_info": d.os_info,
-                    "is_trusted": d.is_trusted,
-                    "is_revoked": d.is_revoked,
-                }
-                for d in devices
-            ],
-            "trust_history": [
-                {
-                    "score": h.new_score,
-                    "decision": h.decision,
-                    "trigger_source": h.trigger_source,
-                    "created_at": h.created_at.isoformat() + "Z",
-                }
-                for h in reversed(recent_history)
-            ],
+            "activity": [AuditService.serialize_log(row) for row in activity],
         }
     ), 200
 
 
 @resource_bp.post("/<slug>/access")
-@ztna_protect()
+@ztna_protect(evaluate_trust=False)
 def access_resource(slug: str):
     ok, clean_slug = validate_slug(slug)
     if not ok:

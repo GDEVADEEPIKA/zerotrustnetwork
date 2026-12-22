@@ -9,7 +9,7 @@ export function defaultFingerprintForUser(username: string): string {
 
 const DEFAULT_SIM_CONTEXT: SimContext = {
   device_fingerprint: "fp-alice-laptop",
-  ip_address: "127.0.0.1",
+  ip_address: "", // empty = use the real network address
   geo_country: "IN",
   geo_lat: 12.9716,
   geo_lon: 77.5946,
@@ -39,6 +39,8 @@ interface AuthContextValue {
   lastHeartbeatAt: string | null;
   terminatedBanner: string | null;
   clearTerminatedBanner: () => void;
+  refreshMe: () => Promise<void>;
+  verifiedCount: number; // goes up after each new code, so screens can reload
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -68,6 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const stepUpCallbackRef = useRef<(() => void) | undefined>(undefined);
   const [lastHeartbeatAt, setLastHeartbeatAt] = useState<string | null>(null);
   const [terminatedBanner, setTerminatedBanner] = useState<string | null>(null);
+
+  const [verifiedCount, setVerifiedCount] = useState(0);
 
   const clearLocalAuth = useCallback((reason?: string) => {
     localStorage.removeItem("ztna_token");
@@ -109,6 +113,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     []
   );
 
+  const refreshMe = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await apiRequest<{ user: UserProfile }>("/api/auth/me", { token });
+      setUser(res.user);
+    } catch {
+      // the heartbeat handles signed-out sessions
+    }
+  }, [token]);
+
+  useEffect(() => {
+    const onStepUp = (event: Event) => {
+      setStepUpReason((event as CustomEvent<string>).detail);
+      setStepUpOpen(true);
+    };
+    window.addEventListener("ztna-step-up", onStepUp);
+    return () => window.removeEventListener("ztna-step-up", onStepUp);
+  }, []);
+
   const refreshHeartbeat = useCallback(async () => {
     if (!token) return;
     try {
@@ -141,9 +164,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
       );
 
-      if (res.action_required === "STEP_UP") {
-        openStepUp(res.reason || "Continuous authentication detected a trust score drop.");
-      } else if (res.session_status === "TERMINATED") {
+      refreshMe();
+      if (res.session_status === "TERMINATED") {
         clearLocalAuth(res.reason || "Session terminated by Continuous Session Manager.");
       }
     } catch (err) {
@@ -153,7 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
     }
-  }, [token, simContext, openStepUp, clearLocalAuth]);
+  }, [token, simContext, clearLocalAuth, refreshMe]);
 
   const completeStepUp = useCallback(
     async (code: string) => {
@@ -165,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         body: { code },
       });
       setStepUpOpen(false);
+      setVerifiedCount((n) => n + 1);
       await refreshHeartbeat();
       if (stepUpCallbackRef.current) {
         const cb = stepUpCallbackRef.current;
@@ -232,6 +255,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lastHeartbeatAt,
         terminatedBanner,
         clearTerminatedBanner: () => setTerminatedBanner(null),
+        refreshMe,
+        verifiedCount,
       }}
     >
       {children}

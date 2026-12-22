@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
-  Activity,
   Cpu,
   FileSearch,
   FolderLock,
@@ -18,25 +17,17 @@ import {
   Waypoints,
 } from "lucide-react";
 import { defaultFingerprintForUser, useAuth } from "../context/AuthContext";
-import { StatusBadge } from "./StatusBadge";
 import { StepUpModal } from "./StepUpModal";
+import { NotificationBell } from "./NotificationBell";
+import { roleName } from "../labels";
 
 export const ConsoleLayout: React.FC = () => {
-  const {
-    user,
-    session,
-    trust,
-    simContext,
-    setSimContext,
-    logout,
-    refreshHeartbeat,
-    lastHeartbeatAt,
-  } = useAuth();
+  const { user, simContext, setSimContext, logout } = useAuth();
   const [showSimBar, setShowSimBar] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const isAdmin = user?.role === "admin";
-  const score = trust?.score ?? session?.trust_score ?? 100;
-  const decision = trust?.decision ?? (score >= 70 ? "ALLOW" : score >= 40 ? "STEP-UP" : "DENY");
+  const score = user?.trust_score ?? 100;
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition ${
@@ -63,62 +54,72 @@ export const ConsoleLayout: React.FC = () => {
           </div>
 
           <nav className="p-3 space-y-1">
-            <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-              Workspace
-            </p>
-            <NavLink to="/dashboard" className={navLinkClass}>
-              <LayoutDashboard className="w-4 h-4" />
-              User Dashboard
-            </NavLink>
-            <NavLink to="/resources" className={navLinkClass}>
-              <FolderLock className="w-4 h-4" />
-              Resource Access
-            </NavLink>
-
-            {isAdmin && (
+            {isAdmin ? (
               <>
-                <p className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-widest text-cyan-500/80">
-                  Network & SOC Ops
-                </p>
-                <NavLink to="/network" end className={navLinkClass}>
-                  <Globe2 className="w-4 h-4" />
-                  SOC Network Hub
-                </NavLink>
-                <NavLink to="/network/flows" className={navLinkClass}>
-                  <Radio className="w-4 h-4" />
-                  Live Traffic & Flows
-                </NavLink>
-                <NavLink to="/network/processes" className={navLinkClass}>
-                  <Cpu className="w-4 h-4" />
-                  Host Processes & NICs
-                </NavLink>
-                <NavLink to="/network/firewall" className={navLinkClass}>
-                  <Network className="w-4 h-4" />
-                  IP Intel & Firewall
-                </NavLink>
-                <NavLink to="/network/topology" className={navLinkClass}>
-                  <Waypoints className="w-4 h-4" />
-                  Zero Trust Topology
-                </NavLink>
-
-                <p className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                  Governance & Testing
-                </p>
                 <NavLink to="/admin" end className={navLinkClass}>
                   <Shield className="w-4 h-4" />
-                  Admin Dashboard
+                  Admin Home
                 </NavLink>
                 <NavLink to="/admin/manage" className={navLinkClass}>
                   <Users className="w-4 h-4" />
-                  Manage ZTNA
+                  Users
+                </NavLink>
+                <NavLink to="/resources" className={navLinkClass}>
+                  <FolderLock className="w-4 h-4" />
+                  All Resources
                 </NavLink>
                 <NavLink to="/admin/audit" className={navLinkClass}>
                   <FileSearch className="w-4 h-4" />
-                  Audit Logs
+                  Activity Log
                 </NavLink>
-                <NavLink to="/simulation" className={navLinkClass}>
-                  <Swords className="w-4 h-4" />
-                  Attack Simulation
+                <NavLink to="/dashboard" className={navLinkClass}>
+                  <LayoutDashboard className="w-4 h-4" />
+                  My Account
+                </NavLink>
+                <button
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="w-full text-left px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-widest text-slate-500"
+                >
+                  {showAdvanced ? "▾" : "▸"} Advanced tools
+                </button>
+                {showAdvanced && (
+                  <>
+                    <NavLink to="/network" end className={navLinkClass}>
+                      <Globe2 className="w-4 h-4" />
+                      Network Overview
+                    </NavLink>
+                    <NavLink to="/network/flows" className={navLinkClass}>
+                      <Radio className="w-4 h-4" />
+                      Traffic
+                    </NavLink>
+                    <NavLink to="/network/processes" className={navLinkClass}>
+                      <Cpu className="w-4 h-4" />
+                      Computer Processes
+                    </NavLink>
+                    <NavLink to="/network/firewall" className={navLinkClass}>
+                      <Network className="w-4 h-4" />
+                      Firewall
+                    </NavLink>
+                    <NavLink to="/network/topology" className={navLinkClass}>
+                      <Waypoints className="w-4 h-4" />
+                      Network Map
+                    </NavLink>
+                    <NavLink to="/simulation" className={navLinkClass}>
+                      <Swords className="w-4 h-4" />
+                      Attack Demo
+                    </NavLink>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <NavLink to="/dashboard" className={navLinkClass}>
+                  <LayoutDashboard className="w-4 h-4" />
+                  My Dashboard
+                </NavLink>
+                <NavLink to="/resources" className={navLinkClass}>
+                  <FolderLock className="w-4 h-4" />
+                  My Resources
                 </NavLink>
               </>
             )}
@@ -128,25 +129,16 @@ export const ConsoleLayout: React.FC = () => {
         <div className="p-4 border-t border-slate-800/90 space-y-3 bg-slate-950/80">
           <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-xs space-y-1">
             <div className="flex items-center justify-between">
-              <p className="text-slate-200 font-semibold">{user?.username}</p>
-              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                mTLS
-              </span>
+              <p className="text-slate-200 font-semibold">{user?.full_name || user?.username}</p>
             </div>
-            <p className="uppercase tracking-wider text-[10px] text-cyan-400 font-mono">
-              ROLE: {user?.role}
-            </p>
-            <p className="text-[10px] text-slate-500 font-mono truncate">
-              IP: {simContext.ip_address} ({simContext.geo_country})
-            </p>
+            <p className="text-slate-500">{roleName(user?.role)}</p>
           </div>
           <button
             onClick={logout}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-rose-950/60 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 transition"
           >
             <LogOut className="w-3.5 h-3.5" />
-            Revoke & Logout
+            Sign out
           </button>
         </div>
       </aside>
@@ -155,41 +147,21 @@ export const ConsoleLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Telemetry Bar */}
         <header className="sticky top-0 z-20 border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="flex items-center gap-2 text-xs bg-slate-900/90 border border-slate-800 rounded-full px-3 py-1">
-              <Activity className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-              <span className="text-slate-400">Heartbeat:</span>
-              <span className="text-emerald-300 font-mono">
-                {lastHeartbeatAt || "15s Active"}
-              </span>
-            </div>
-            <div className="hidden sm:flex items-center gap-1.5 text-xs bg-slate-900/90 border border-slate-800 rounded-full px-3 py-1 font-mono text-slate-300">
-              <span className="text-slate-500">SRC:</span>
-              <span className="text-cyan-300">{simContext.ip_address}</span>
-              <span className="text-slate-500">[{simContext.geo_country}]</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-400">Trust:</span>
-              <span className="font-mono font-bold text-slate-50">{score}</span>
-              <StatusBadge value={decision} />
-              {session && <StatusBadge value={session.status} />}
-            </div>
+          <div className="text-sm text-slate-400">
+            My trust score: <span className="font-mono font-bold text-slate-50">{score}</span> / 100
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSimBar((v) => !v)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 transition"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              {showSimBar ? "Hide Simulator" : "Context Simulator"}
-            </button>
-            <button
-              onClick={refreshHeartbeat}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 transition"
-            >
-              Verify Now
-            </button>
+            {isAdmin && <NotificationBell />}
+            {isAdmin && showAdvanced && (
+              <button
+                onClick={() => setShowSimBar((v) => !v)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-700 text-slate-300"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                {showSimBar ? "Hide test settings" : "Test settings"}
+              </button>
+            )}
           </div>
         </header>
 
@@ -227,7 +199,7 @@ export const ConsoleLayout: React.FC = () => {
                     if (val === "IN") {
                       setSimContext((p) => ({
                         ...p,
-                        ip_address: "127.0.0.1",
+                        ip_address: "",
                         geo_country: "IN",
                         geo_lat: 12.9716,
                         geo_lon: 77.5946,
@@ -252,7 +224,7 @@ export const ConsoleLayout: React.FC = () => {
                   }}
                   className="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-100"
                 >
-                  <option value="IN">Baseline IP (127.0.0.1, Bengaluru IN)</option>
+                  <option value="IN">Normal location (India)</option>
                   <option value="IN-NEW">New IP (-15) (103.21.58.19)</option>
                   <option value="DE">Berlin DE — Impossible Travel (-40)</option>
                 </select>
@@ -280,7 +252,7 @@ export const ConsoleLayout: React.FC = () => {
                 onClick={() =>
                   setSimContext({
                     device_fingerprint: defaultFingerprintForUser(user?.username || "alice"),
-                    ip_address: "127.0.0.1",
+                    ip_address: "",
                     geo_country: "IN",
                     geo_lat: 12.9716,
                     geo_lon: 77.5946,
@@ -296,20 +268,17 @@ export const ConsoleLayout: React.FC = () => {
         )}
 
         {/* Mobile Nav */}
-        <div className="md:hidden flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-slate-800 bg-slate-950/80">
-          <NavLink to="/dashboard" className={navLinkClass}>Dashboard</NavLink>
-          <NavLink to="/resources" className={navLinkClass}>Resources</NavLink>
+        <div className="md:hidden flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-slate-800">
           {isAdmin && (
             <>
-              <NavLink to="/network" end className={navLinkClass}>SOC Hub</NavLink>
-              <NavLink to="/network/flows" className={navLinkClass}>Flows</NavLink>
-              <NavLink to="/network/processes" className={navLinkClass}>Processes</NavLink>
-              <NavLink to="/network/firewall" className={navLinkClass}>Firewall</NavLink>
-              <NavLink to="/network/topology" className={navLinkClass}>Topology</NavLink>
-              <NavLink to="/admin" end className={navLinkClass}>Admin</NavLink>
-              <NavLink to="/simulation" className={navLinkClass}>Sim</NavLink>
+              <NavLink to="/admin" end className={navLinkClass}>Home</NavLink>
+              <NavLink to="/admin/manage" className={navLinkClass}>Users</NavLink>
+              <NavLink to="/admin/audit" className={navLinkClass}>Log</NavLink>
             </>
           )}
+          <NavLink to="/dashboard" className={navLinkClass}>My account</NavLink>
+          <NavLink to="/resources" className={navLinkClass}>Resources</NavLink>
+          <button onClick={logout} className="px-3 py-2 text-xs">Sign out</button>
         </div>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">

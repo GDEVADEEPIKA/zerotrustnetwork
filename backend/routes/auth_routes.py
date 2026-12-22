@@ -2,12 +2,16 @@
 
 from flask import Blueprint, jsonify, request
 
-from backend.auth.service import AuthService, decode_token
+from backend.access_rules import DEPARTMENTS, PENDING
+from backend.audit.logger import AuditService
+from backend.auth.service import AuthService, decode_token, hash_password
 from backend.extensions import db_session, rate_limiter
-from backend.models.identity import User, utcnow
+from backend.models.identity import Role, User, utcnow
 from backend.models.telemetry import UserSession
 from backend.utils.validation import (
     extract_request_context,
+    validate_email,
+    validate_password_strength,
     validate_totp_code,
     validate_username,
 )
@@ -20,6 +24,77 @@ def _extract_bearer_token() -> str:
     if header.startswith("Bearer "):
         return header[7:].strip()
     return ""
+
+
+def _network_ip() -> str:
+    """The address the request really came from (never a value sent by the browser)."""
+    return (request.remote_addr or "127.0.0.1")[:64]
+
+
+@auth_bp.get("/client-ip")
+def client_ip():
+    return jsonify({"ip_address": _network_ip()}), 200
+
+
+@auth_bp.post("/register")
+def register():
+    """New user asks for access. Nothing works until an admin approves."""
+    body = request.get_json(silent=True) or {}
+    ip_address = _network_ip()
+    allowed, _ = rate_limiter.is_allowed(f"register:{ip_address}", limit=10, window_seconds=60)
+    if not allowed:
+        return jsonify({"error": "Too many requests. Please wait a minute."}), 429
+    if "trust_score" in body:
+        return jsonify({"error": "trust_score cannot be set."}), 400
+
+    full_name = str(body.get("full_name", "")).strip()[:160]
+    if len(full_name) < 2:
+        return jsonify({"error": "Enter your full name."}), 400
+    for check, key in (
+        (validate_username, "username"),
+        (validate_email, "email"),
+        (validate_password_strength, "password"),
+    ):
+        ok, value_or_error = check(body.get(key, ""))
+        if not ok:
+            return jsonify({"error": value_or_error}), 400
+    password = body["password"]
+    if password != body.get("confirm_password"):
+        return jsonify({"error": "The two passwords do not match."}), 400
+    role_name = str(body.get("requested_role", ""))
+    if role_name not in DEPARTMENTS:
+        return jsonify({"error": "Choose IT, Financial or Technical Support."}), 400
+
+    username = body["username"].strip()
+    email = body["email"].strip().lower()
+    with db_session() as db:
+        if db.query(User).filter((User.username == username) | (User.email == email)).first():
+            return jsonify({"error": "That username or email is already used."}), 409
+        role = db.query(Role).filter(Role.name == role_name).first()
+        user = User(
+            username=username,
+            email=email,
+            full_name=full_name,
+            password_hash=hash_password(password),
+            role_id=role.id,
+            requested_role_id=role.id,
+            status=PENDING,
+            is_active=False,
+            registered_ip=ip_address,
+            baseline_ip=ip_address,
+        )
+        db.add(user)
+        db.flush()
+        AuditService.log_event(
+            db,
+            event_type="REGISTRATION_REQUESTED",
+            decision="STEP_UP",
+            username=username,
+            user_id=user.id,
+            ip_address=ip_address,
+            reason=f"Asked for {DEPARTMENTS[role_name]} access.",
+        )
+    return jsonify({"status": PENDING, "message": "Request sent. Wait for admin approval."}), 201
 
 
 @auth_bp.post("/login")

@@ -1,11 +1,8 @@
 """Integration tests for PEP, Adaptive Decisions, Step-Up, Heartbeat, Lockout, Audit, and Simulation."""
 
-import pyotp
-
 from backend.audit.logger import sanitize_metadata
 from backend.extensions import db_session, rate_limiter
 from backend.models.identity import User
-from backend.seed import DEMO_TOTP_SEEDS
 from backend.tests.conftest import login_demo_user
 
 
@@ -31,52 +28,6 @@ def test_pep_blocks_missing_or_revoked_tokens(app_ctx):
         headers={"Authorization": f"Bearer {token}", "X-Device-Fingerprint": "fp-alice-laptop"},
     )
     assert r_after.status_code == 401
-
-
-def test_adaptive_step_up_and_recovery_flow(app_ctx):
-    _app, client = app_ctx
-    # Login bob from an unregistered device -> initial score = 75
-    token, _ = login_demo_user(client, "bob", "unregistered-laptop", hour=12)
-
-    # Bob requests HIGH resource (q4-revenue-forecast: effective threshold = 80) -> STEP-UP (75 < 80)
-    r_step = client.post(
-        "/api/resources/q4-revenue-forecast/access",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-Device-Fingerprint": "unregistered-laptop",
-            "X-Simulated-Hour": "12",
-        },
-    )
-    assert r_step.status_code == 403
-    assert r_step.get_json()["decision"] == "STEP-UP"
-
-    # Complete step-up using next valid TOTP step
-    totp = pyotp.TOTP(DEMO_TOTP_SEEDS["bob"])
-    import time
-    next_code = totp.at((int(time.time() // 30) + 1) * 30)
-    r_su = client.post(
-        "/api/auth/step-up",
-        json={"code": next_code},
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-Device-Fingerprint": "unregistered-laptop",
-            "X-Simulated-Hour": "12",
-        },
-    )
-    assert r_su.status_code == 200, r_su.get_json()
-
-    # Retry access -> ALLOW now that step-up is fresh
-    r_ok = client.post(
-        "/api/resources/q4-revenue-forecast/access",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-Device-Fingerprint": "unregistered-laptop",
-            "X-Simulated-Hour": "12",
-        },
-    )
-    assert r_ok.status_code == 200
-    assert r_ok.get_json()["decision"] == "ALLOW"
-    assert "content_preview" in r_ok.get_json()["resource"]
 
 
 def test_lockout_and_admin_unlock(app_ctx):

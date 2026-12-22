@@ -39,10 +39,10 @@ export const StepUpModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-lg font-semibold text-slate-50">
-                Step-Up Authentication Required
+                Enter a new code
               </h3>
               <p className="text-xs text-amber-400">
-                Continuous Zero Trust Verification
+                We check it is still you
               </p>
             </div>
           </div>
@@ -62,7 +62,7 @@ export const StepUpModal: React.FC = () => {
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">
-              6-Digit Authenticator TOTP Code
+              6-digit code from your authenticator app
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -98,7 +98,7 @@ export const StepUpModal: React.FC = () => {
               disabled={loading || code.length !== 6}
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-50"
             >
-              {loading ? "Verifying..." : "Verify & Resume Access"}
+              {loading ? "Verifying..." : "Continue"}
             </button>
           </div>
         </form>

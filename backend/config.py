@@ -58,6 +58,15 @@ class Config:
     # which binds the account to one authenticator. true: show it on every login (demo only).
     ALWAYS_SHOW_TOTP_QR = os.getenv("ALWAYS_SHOW_TOTP_QR", "false").lower() == "true"
 
+    # Ask for a new 6-digit code after this many minutes
+    TOTP_REVALIDATION_MINUTES = float(os.getenv("TOTP_REVALIDATION_MINUTES", "30"))
+    # Demo only: lets the screen pretend to come from another IP address
+    ALLOW_IP_SIMULATION = os.getenv(
+        "ALLOW_IP_SIMULATION", str(FLASK_ENV == "development")
+    ).lower() == "true"
+    # Log the user out everywhere once trust falls to this score
+    REVOKE_SESSION_AT_SCORE = int(os.getenv("REVOKE_SESSION_AT_SCORE", "0"))
+
     # Database
     DB_BACKEND = os.getenv("DB_BACKEND", "sqlite").lower()
     SQLITE_PATH = os.getenv("SQLITE_PATH", str(BASE_DIR / "ztna_dev.db"))
@@ -88,7 +97,11 @@ class Config:
         "dev-only-insecure-jwt-secret-change-in-env-32bytes",
     )
     JWT_ALGORITHM = "HS256"
-    JWT_ACCESS_EXPIRES_MINUTES = int(os.getenv("JWT_ACCESS_EXPIRES_MINUTES", "15"))
+    # A login must outlive the code re-check, otherwise the re-check never happens
+    JWT_ACCESS_EXPIRES_MINUTES = max(
+        int(os.getenv("JWT_ACCESS_EXPIRES_MINUTES", "480")),
+        int(TOTP_REVALIDATION_MINUTES) + 15,
+    )
     JWT_PREAUTH_EXPIRES_MINUTES = 5
 
     # MFA (Fernet key for encrypting TOTP secrets at rest)

@@ -83,6 +83,7 @@ class PolicyDecisionPoint:
             "required_permission": resource.required_permission,
             "sensitivity_level": resource.sensitivity_level,
             "min_trust_offset": resource.min_trust_offset,
+            "department": resource.department,
         }
         policies = [
             {

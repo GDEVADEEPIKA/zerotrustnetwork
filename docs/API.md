@@ -67,3 +67,20 @@ All protected endpoints pass through the **Policy Enforcement Point (PEP)** deco
 | `GET` | `/api/audit/logs` | Queries sanitized audit logs filtered by `username`, `event_type`, `decision`, and `search`. |
 | `GET` | `/api/audit/export?format=csv\|json` | Downloads filtered audit logs as CSV or JSON. |
 | `POST` | `/api/simulation/run` | Executes selected or all 6 controlled attack scenarios + benign control, comparing **ZTNA ON** vs **Traditional Login-Only**. |
+
+## Registration, approval and trust (new)
+
+| Method and path | Who | What |
+|---|---|---|
+| GET `/api/auth/client-ip` | anyone | IP address the server sees |
+| POST `/api/auth/register` | anyone | `full_name, username, email, password, confirm_password, requested_role` |
+| POST `/api/admin/users/<id>/approve` / `reject` / `revoke` | admin | decide or remove access |
+| PUT `/api/admin/users/<id>/role` | admin | `{"role": "it_support"}` |
+| PUT `/api/admin/users/<id>/active` | admin | `{"is_active": false}` |
+| PUT `/api/admin/users/<id>/registered-ip` | admin | `{"registered_ip": "10.0.0.5"}` |
+| PUT `/api/admin/users/<id>/trust-score` | admin | `{"score": 100, "reason": "..."}` |
+| POST `/api/admin/users/<id>/revoke-sessions` | admin | sign the user out |
+| GET `/api/admin/notifications`, `/summary`, `/trust-events?user_id=` | admin | bell, home page, history |
+
+A protected route answers HTTP 403 with `step_up_required: true` when a new code is needed.
+Send it to `POST /api/auth/step-up`.

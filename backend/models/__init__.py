@@ -21,6 +21,7 @@ from backend.models.telemetry import (
     ContextEvent,
     SecurityEvent,
     TrustHistory,
+    TrustScoreEvent,
     UserSession,
 )
 
@@ -40,6 +41,7 @@ __all__ = [
     "RolePermission",
     "SecurityEvent",
     "TrustHistory",
+    "TrustScoreEvent",
     "User",
     "UserSession",
     "utcnow",

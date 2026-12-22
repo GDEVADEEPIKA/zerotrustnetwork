@@ -35,7 +35,7 @@ class Role(Base):
         back_populates="roles",
         lazy="joined",
     )
-    users = relationship("User", back_populates="role")
+    users = relationship("User", back_populates="role", foreign_keys="User.role_id")
 
 
 class Permission(Base):
@@ -82,7 +82,20 @@ class User(Base):
     baseline_lon = Column(Float, nullable=False, default=77.5946)
     created_at = Column(DateTime, nullable=False, default=utcnow)
 
-    role = relationship("Role", back_populates="users", lazy="joined")
+    # Registration and approval
+    full_name = Column(String(160), nullable=False, default="")
+    status = Column(String(16), nullable=False, default="APPROVED")  # PENDING/APPROVED/REJECTED/REVOKED
+    requested_role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
+    registered_ip = Column(String(64), nullable=False, default="127.0.0.1")
+    last_seen_ip = Column(String(64), nullable=True)
+    reviewed_by = Column(String(80), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(String(255), nullable=True)
+    # Lasting score: only goes down, only an admin can change it
+    trust_score = Column(Integer, nullable=False, default=100)
+
+    role = relationship("Role", back_populates="users", lazy="joined", foreign_keys=[role_id])
+    requested_role = relationship("Role", foreign_keys=[requested_role_id])
     mfa_secret = relationship(
         "MfaSecret",
         back_populates="user",

@@ -29,7 +29,9 @@ export async function apiRequest<T = any>(
   }
   if (options.simContext) {
     headers["X-Device-Fingerprint"] = options.simContext.device_fingerprint;
-    headers["X-Simulated-IP"] = options.simContext.ip_address;
+    if (options.simContext.ip_address) {
+      headers["X-Simulated-IP"] = options.simContext.ip_address;
+    }
     headers["X-Simulated-Country"] = options.simContext.geo_country;
     headers["X-Simulated-Lat"] = String(options.simContext.geo_lat);
     headers["X-Simulated-Lon"] = String(options.simContext.geo_lon);
@@ -53,6 +55,10 @@ export async function apiRequest<T = any>(
   }
 
   if (!res.ok) {
+    if (data.step_up_required) {
+      // Any screen can hit this; AuthContext opens the code box
+      window.dispatchEvent(new CustomEvent("ztna-step-up", { detail: data.error || data.reason }));
+    }
     throw new ApiError(
       data.error || data.reason || `Request failed (${res.status})`,
       res.status,

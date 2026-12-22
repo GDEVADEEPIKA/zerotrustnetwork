@@ -21,6 +21,10 @@ export interface TrustResult {
 }
 
 export interface UserProfile {
+  full_name: string;
+  status: string;
+  trust_score: number;
+  registered_ip: string;
   id: number;
   username: string;
   email: string;

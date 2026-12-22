@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Policy-Driven Zero Trust Network Access (ZTNA) Framework
--- MySQL 8.0+ Database Schema (13 Core Tables)
+-- MySQL 8.0+ Database Schema (Core Tables)
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS ztna_db
@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS users (
     baseline_lon DOUBLE NOT NULL DEFAULT 77.5946,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES roles(id),
+    full_name VARCHAR(160) NOT NULL DEFAULT '',
+    status VARCHAR(16) NOT NULL DEFAULT 'APPROVED',
+    requested_role_id INT NULL,
+    registered_ip VARCHAR(64) NOT NULL DEFAULT '127.0.0.1',
+    last_seen_ip VARCHAR(64) NULL,
+    reviewed_by VARCHAR(80) NULL,
+    reviewed_at DATETIME NULL,
+    rejection_reason VARCHAR(255) NULL,
+    trust_score INT NOT NULL DEFAULT 100,
+    CONSTRAINT fk_user_requested_role FOREIGN KEY (requested_role_id) REFERENCES roles(id),
     INDEX idx_users_username (username)
 ) ENGINE=InnoDB;
 
@@ -107,6 +117,8 @@ CREATE TABLE IF NOT EXISTS resources (
     sensitivity_level VARCHAR(20) NOT NULL DEFAULT 'LOW',
     min_trust_offset INT NOT NULL DEFAULT 0,
     description VARCHAR(255) NOT NULL DEFAULT '',
+    department VARCHAR(50) NOT NULL DEFAULT '',
+    required_trust_score INT NOT NULL DEFAULT 70,
     content_preview TEXT NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -127,6 +139,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
     current_trust_score INT NOT NULL DEFAULT 100,
     step_up_verified_at DATETIME NULL,
+    last_totp_verified_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_activity_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
@@ -208,4 +221,21 @@ CREATE TABLE IF NOT EXISTS security_events (
     CONSTRAINT fk_se_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_se_time (created_at),
     INDEX idx_se_severity (severity)
+) ENGINE=InnoDB;
+
+-- 14. trust_score_events (every change to a user's lasting trust score)
+CREATE TABLE IF NOT EXISTS trust_score_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    resource_slug VARCHAR(100) NULL,
+    event_type VARCHAR(40) NOT NULL,
+    delta INT NOT NULL,
+    previous_score INT NOT NULL,
+    new_score INT NOT NULL,
+    reason VARCHAR(500) NOT NULL DEFAULT '',
+    original_ip VARCHAR(64) NOT NULL DEFAULT '',
+    attempted_ip VARCHAR(64) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_tse_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_tse_user_time (user_id, created_at)
 ) ENGINE=InnoDB;

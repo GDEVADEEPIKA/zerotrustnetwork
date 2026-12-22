@@ -23,12 +23,17 @@ class ContinuousSessionManager:
         session: UserSession,
         context: Dict[str, Any],
         thresholds: Dict[str, int],
+        ip_checked_by_rules: bool = False,
     ) -> Dict[str, Any]:
         """Detect mid-session hijack (IP/device shift) and enforce restrict -> terminate."""
         cur_ip = context.get("ip_address", session.ip_address)
         cur_fp = context.get("device_fingerprint", session.device_fingerprint)
 
+        # On resource requests an IP change alone is handled by access_rules.py
+        # (deny and -10), so only a device change counts as a hijack sign there.
         ip_changed = cur_ip != session.ip_address
+        if ip_checked_by_rules and cur_fp == session.device_fingerprint:
+            ip_changed = False
         fp_changed = cur_fp != session.device_fingerprint
 
         if ip_changed or fp_changed:

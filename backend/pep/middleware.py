@@ -5,8 +5,10 @@ from typing import Optional
 
 from flask import g, jsonify, request
 
+from backend.access_rules import APPROVED, totp_expired
 from backend.audit.logger import AuditService
 from backend.auth.service import AuthService, decode_token
+from backend.config import Config
 from backend.extensions import db_session
 from backend.models.identity import User, utcnow
 from backend.models.telemetry import ContextEvent, UserSession
@@ -36,6 +38,8 @@ def ztna_protect(
 
             body = request.get_json(silent=True) or {}
             context = extract_request_context(request, body)
+            if "trust_score" in body:
+                return jsonify({"error": "trust_score cannot be set by a request."}), 400
 
             with db_session() as db:
                 user_session = (
@@ -48,7 +52,7 @@ def ztna_protect(
                     .filter(User.id == int(payload["sub"]))
                     .first()
                 )
-                if not user_session or not user or not user.is_active:
+                if not user_session or not user or not user.is_active or user.status != APPROVED:
                     return jsonify({"error": "Invalid session or inactive user."}), 401
 
                 if user.is_locked:
@@ -85,13 +89,41 @@ def ztna_protect(
                         }
                     ), 401
 
+                user.last_seen_ip = context["ip_address"]
+
+                # Continuous authentication: stored in the database, so a page
+                # refresh or a second tab cannot skip it.
+                if totp_expired(
+                    user_session.last_totp_verified_at, now, Config.TOTP_REVALIDATION_MINUTES
+                ):
+                    user_session.last_activity_at = now
+                    AuditService.log_event(
+                        db,
+                        event_type="TOTP_REVALIDATION_REQUIRED",
+                        decision="STEP_UP",
+                        username=user.username,
+                        user_id=user.id,
+                        session_id=user_session.id,
+                        ip_address=context["ip_address"],
+                        reason=f"Code check needed for {request.path}.",
+                    )
+                    return jsonify(
+                        {
+                            "error": "Enter a new 6-digit code to continue.",
+                            "decision": "STEP_UP",
+                            "reason_code": "CODE_EXPIRED",
+                            "step_up_required": True,
+                        }
+                    ), 403
+
                 # Continuous Session Manager check (hijack / privilege misuse) if available
                 if check_anomalies:
                     try:
                         from backend.session_manager.manager import ContinuousSessionManager
 
                         cont_status = ContinuousSessionManager.check_request_anomalies(
-                            db, user=user, session=user_session, context=context, thresholds=thresholds
+                            db, user=user, session=user_session, context=context, thresholds=thresholds,
+                            ip_checked_by_rules=request.path.startswith("/api/resources"),
                         )
                         if cont_status.get("terminated"):
                             return jsonify(

@@ -6,7 +6,7 @@ import threading
 import time
 from typing import Dict, Tuple
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
 
 Base = declarative_base()
@@ -50,6 +50,14 @@ def create_all_tables():
     import backend.models  # noqa: F401
     if _engine is None:
         raise RuntimeError("Database engine not initialized.")
+    inspector = inspect(_engine)
+    if inspector.has_table("users"):
+        columns = {c["name"] for c in inspector.get_columns("users")}
+        if "trust_score" not in columns:
+            raise RuntimeError(
+                "Your database is from the old version. Delete backend/ztna_dev.db, "
+                "then run: python -m backend.seed"
+            )
     Base.metadata.create_all(bind=_engine)
 
 

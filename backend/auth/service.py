@@ -8,6 +8,7 @@ import bcrypt
 import jwt
 from sqlalchemy.orm import Session
 
+from backend.access_rules import APPROVED, PENDING, REJECTED
 from backend.audit.logger import AuditService
 from backend.auth.totp import (
     build_provisioning_uri,
@@ -147,7 +148,7 @@ class AuthService:
         user = db.query(User).filter(User.username == username).first()
         ip_address = context.get("ip_address", "")
 
-        if not user or not user.is_active:
+        if not user:
             AuditService.log_event(
                 db,
                 event_type="LOGIN_FAILED",
@@ -188,6 +189,23 @@ class AuthService:
                     "locked": True,
                 }, 423
             return {"error": "Invalid username or password."}, 401
+
+        # Password is correct, so it is safe to explain why the account is blocked
+        if user.status != APPROVED or not user.is_active:
+            message = {
+                PENDING: "Account pending approval. Please wait for the admin.",
+                REJECTED: "Request rejected. " + (user.rejection_reason or ""),
+            }.get(user.status, "This account has been switched off by the admin.")
+            AuditService.log_event(
+                db,
+                event_type="LOGIN_BLOCKED_STATUS",
+                decision="DENY",
+                username=user.username,
+                user_id=user.id,
+                ip_address=ip_address,
+                reason=message,
+            )
+            return {"error": message.strip(), "account_status": user.status}, 403
 
         # Password verified -> reset failed counter and issue MFA pre-auth token
         user.failed_attempts = 0
@@ -268,7 +286,7 @@ class AuthService:
         user = db.query(User).filter(User.id == user_id).first()
         ip_address = context.get("ip_address", "")
 
-        if not user or not user.is_active:
+        if not user or not user.is_active or user.status != APPROVED:
             return {"error": "User not found or inactive."}, 401
 
         if AuthService._is_user_locked(user):
@@ -346,6 +364,7 @@ class AuthService:
             status="ACTIVE",
             current_trust_score=100,
             step_up_verified_at=None,
+            last_totp_verified_at=now,
             created_at=now,
             last_activity_at=now,
             expires_at=now + timedelta(minutes=Config.JWT_ACCESS_EXPIRES_MINUTES),
@@ -422,6 +441,8 @@ class AuthService:
         ip_address = context.get("ip_address", "")
         if user_session.status == "TERMINATED":
             return {"error": "Session has been terminated. Please log in again."}, 401
+        if not user.is_active or user.status != APPROVED or AuthService._is_user_locked(user):
+            return {"error": "This account cannot be verified."}, 403
 
         mfa_record = db.query(MfaSecret).filter(MfaSecret.user_id == user.id).first()
         if not mfa_record or not mfa_record.is_enrolled:
@@ -453,6 +474,7 @@ class AuthService:
         mfa_record.last_used_step = matched_step or mfa_record.last_used_step
         user.failed_attempts = 0
         user_session.step_up_verified_at = utcnow()
+        user_session.last_totp_verified_at = utcnow()
         user_session.last_activity_at = utcnow()
         if user_session.status in ("STEP_UP_REQUIRED", "RESTRICTED"):
             user_session.status = "ACTIVE"
@@ -504,6 +526,10 @@ class AuthService:
             "username": user.username,
             "email": user.email,
             "role": user.role.name if user.role else "employee",
+            "full_name": user.full_name or user.username,
+            "status": user.status,
+            "trust_score": user.trust_score,
+            "registered_ip": user.registered_ip,
             "permissions": sorted(perms),
             "is_active": user.is_active,
             "is_locked": user.is_locked,

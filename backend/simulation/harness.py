@@ -15,7 +15,7 @@ SIM_SECRET = "SIMULATIONTOTPSEEDABCDEFGH234567"
 SIM_FP = "fp-sim-victim-laptop"
 
 
-def _ensure_sim_user(username: str = "sim_victim", role_name: str = "employee") -> None:
+def _ensure_sim_user(username: str = "sim_victim", role_name: str = "it_support") -> None:
     """Create or reset an isolated sandbox user for controlled attack simulation."""
     with db_session() as db:
         role = db.query(Role).filter(Role.name == role_name).first()
@@ -43,6 +43,7 @@ def _ensure_sim_user(username: str = "sim_victim", role_name: str = "employee") 
             user.failed_attempts = 0
             user.locked_until = None
             user.role_id = role.id
+            user.trust_score = 100
 
         # Terminate leftover simulation sessions & clear prior simulation rate/fail history for clean isolation
         db.query(UserSession).filter(UserSession.user_id == user.id).update(
@@ -185,13 +186,13 @@ class AttackSimulationHarness:
 
     @staticmethod
     def _run_benign_control(client) -> Dict[str, Any]:
-        _ensure_sim_user("sim_benign", "employee")
+        _ensure_sim_user("sim_benign", "it_support")
         token = _mint_sim_session(client, "sim_benign")
         total = 3
         false_positives = 0
         for _ in range(total):
             r = client.post(
-                "/api/resources/company-handbook/access",
+                "/api/resources/it-network-inventory/access",
                 headers={
                     "Authorization": f"Bearer {token}",
                     "X-Device-Fingerprint": SIM_FP,
@@ -208,7 +209,7 @@ class AttackSimulationHarness:
 
     @staticmethod
     def _run_scenario(client, name: str) -> Dict[str, Any]:
-        _ensure_sim_user("sim_victim", "employee")
+        _ensure_sim_user("sim_victim", "it_support")
         rate_limiter.reset()
 
         if name == "brute_force":
@@ -302,7 +303,7 @@ class AttackSimulationHarness:
             t0 = time.perf_counter()
             # Attempt 1 from attacker device/IP -> restricted & blocked
             r1 = client.post(
-                "/api/resources/company-handbook/access",
+                "/api/resources/it-network-inventory/access",
                 headers={
                     "Authorization": f"Bearer {token}",
                     "X-Device-Fingerprint": "attacker-rogue-device",
@@ -312,7 +313,7 @@ class AttackSimulationHarness:
             )
             # Attempt 2 -> session terminated immediately
             r2 = client.post(
-                "/api/resources/company-handbook/access",
+                "/api/resources/it-network-inventory/access",
                 headers={
                     "Authorization": f"Bearer {token}",
                     "X-Device-Fingerprint": "attacker-rogue-device",
@@ -359,7 +360,7 @@ class AttackSimulationHarness:
             return {
                 "id": "privilege_escalation",
                 "name": "Privilege Escalation",
-                "description": "Standard employee repeatedly probes privileged admin endpoints.",
+                "description": "Normal user repeatedly probes privileged admin endpoints.",
                 "ztna": {
                     "detected": True,
                     "blocked": all(s in (401, 403) for s in statuses),

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertCircle, KeyRound, Lock, QrCode, ShieldCheck, User } from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
 import { defaultFingerprintForUser, useAuth } from "../context/AuthContext";
+import { RegisterForm } from "../components/RegisterForm";
 
 interface EnrollmentData {
   already_enrolled: boolean;
@@ -24,7 +25,7 @@ export const LoginPage: React.FC = () => {
   const [step, setStep] = useState<"credentials" | "totp">("credentials");
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("Demo@1234");
-  const [useTrustedDevice, setUseTrustedDevice] = useState(true);
+  const [showRegister, setShowRegister] = useState(false);
 
   const [preAuthToken, setPreAuthToken] = useState("");
   const [mfaEnrolled, setMfaEnrolled] = useState(true);
@@ -36,9 +37,7 @@ export const LoginPage: React.FC = () => {
 
   const activeContext = {
     ...simContext,
-    device_fingerprint: useTrustedDevice
-      ? defaultFingerprintForUser(username.trim())
-      : "unregistered-byod-device",
+    device_fingerprint: defaultFingerprintForUser(username.trim()),
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -86,7 +85,7 @@ export const LoginPage: React.FC = () => {
         body: { pre_auth_token: preAuthToken, code: totpCode.trim() },
       });
       setAuthenticatedSession(res);
-      navigate(res.user.role === "admin" ? "/network" : "/dashboard");
+      navigate(res.user.role === "admin" ? "/admin" : "/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "TOTP verification failed.");
     } finally {
@@ -102,15 +101,15 @@ export const LoginPage: React.FC = () => {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-4">
               <ShieldCheck className="w-4 h-4" />
-              Policy-Driven ZTNA
+              Zero Trust Access
             </div>
             <h1 className="text-2xl font-bold text-slate-50 leading-tight">
-              Zero Trust Network Access Console
+              Never trust, always check
             </h1>
             <p className="mt-2 text-sm text-slate-400">
-              “Never Trust, Always Verify.” Every request and active session is
-              evaluated continuously via RBAC, dynamic trust scoring, and RFC 6238
-              TOTP step-up authentication.
+              Sign in with your password and a 6-digit code. Every time you open something,
+              we check your code is recent, your IP address is the registered one, the
+              resource belongs to your department, and your trust score is high enough.
             </p>
           </div>
 
@@ -133,7 +132,7 @@ export const LoginPage: React.FC = () => {
                 >
                   <span className="font-semibold text-slate-50">{u}</span>{" "}
                   <span className="text-slate-500">
-                    ({u === "alice" ? "emp" : u === "bob" ? "fin" : u === "dave" ? "eng" : u})
+                    ({u === "bob" ? "Financial" : u === "carol" ? "Technical" : u === "admin" ? "Admin" : "IT"})
                   </span>
                 </button>
               ))}
@@ -153,12 +152,14 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
-          {step === "credentials" ? (
+          {showRegister ? (
+            <RegisterForm onBack={() => setShowRegister(false)} />
+          ) : step === "credentials" ? (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               <div>
                 <h2 className="text-xl font-bold text-slate-50">Sign In</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Step 1 of 2: Verify primary identity credentials
+                  Step 1 of 2: your username and password
                 </p>
               </div>
 
@@ -194,20 +195,6 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={useTrustedDevice}
-                  onChange={(e) => setUseTrustedDevice(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-950 text-cyan-500"
-                />
-                Sign in from registered corporate device (
-                <code className="text-cyan-400">
-                  {defaultFingerprintForUser(username.trim())}
-                </code>
-                )
-              </label>
-
               {error && (
                 <div className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-lg p-3">
                   {error}
@@ -219,7 +206,14 @@ export const LoginPage: React.FC = () => {
                 disabled={loading}
                 className="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition disabled:opacity-50"
               >
-                {loading ? "Verifying..." : "Continue to TOTP MFA"}
+                {loading ? "Checking..." : "Sign in"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRegister(true)}
+                className="w-full py-2.5 rounded-lg border border-slate-700 text-sm font-semibold text-slate-200"
+              >
+                New User? Request access
               </button>
             </form>
           ) : (
@@ -227,11 +221,11 @@ export const LoginPage: React.FC = () => {
               <div>
                 <h2 className="text-xl font-bold text-slate-50 flex items-center gap-2">
                   <QrCode className="w-5 h-5 text-cyan-400" />
-                  {mfaEnrolled ? "TOTP Verification" : "First-Time TOTP Enrollment"}
+                  {mfaEnrolled ? "Enter your code" : "Set up your authenticator app"}
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Step 2 of 2: {mfaEnrolled
-                    ? "Scan the QR code below (or use the key) in Google Authenticator / Authy, then enter the 6-digit code."
+                    ? "Type the 6-digit code from your authenticator app."
                     : "Scan the QR code below in Google Authenticator / Authy, then enter your first 6-digit code."}
                 </p>
               </div>
@@ -259,7 +253,7 @@ export const LoginPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1">
-                  6-Digit TOTP Code
+                  6-digit code
                 </label>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
@@ -300,7 +294,7 @@ export const LoginPage: React.FC = () => {
                   disabled={loading || totpCode.length !== 6}
                   className="flex-1 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition disabled:opacity-50"
                 >
-                  {loading ? "Verifying Code..." : "Verify & Start ZTNA Session"}
+                  {loading ? "Verifying Code..." : "Continue"}
                 </button>
               </div>
             </form>

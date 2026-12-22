@@ -31,6 +31,8 @@ class Resource(Base):
     sensitivity_level = Column(String(20), nullable=False, default="LOW")
     min_trust_offset = Column(Integer, nullable=False, default=0)
     description = Column(String(255), nullable=False, default="")
+    department = Column(String(50), nullable=False, default="")
+    required_trust_score = Column(Integer, nullable=False, default=70)
     content_preview = Column(Text, nullable=False, default="")
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)

@@ -1,20 +1,24 @@
-"""Resource Access Controller: combines PDP, Trust Engine, sensitivity levels, and Step-Up."""
+"""Handles "open this resource". The rules themselves are in backend/access_rules.py."""
 
-from datetime import timedelta
 from typing import Any, Dict, Tuple
 from sqlalchemy.orm import Session
 
+from backend.access_rules import ADMIN_ROLE, UNREGISTERED_IP, PENALTY, decide, totp_expired
 from backend.audit.logger import AuditService
+from backend.config import Config
 from backend.models.identity import User, utcnow
 from backend.models.policy import Resource
 from backend.models.telemetry import UserSession
 from backend.pdp.service import default_pdp
-from backend.trust_engine.calculator import TrustEngine
+from backend.trust_engine.user_score import change_score
+
+PENALTY_TEXT = {
+    UNREGISTERED_IP: "request from an unregistered IP address",
+    "UNAUTHORIZED_ROLE_ACCESS": "tried to open another department's resource",
+}
 
 
 class ResourceAccessController:
-    """Enforces adaptive access decisions per protected resource."""
-
     @staticmethod
     def request_resource_access(
         db: Session,
@@ -24,139 +28,87 @@ class ResourceAccessController:
         resource: Resource,
         context: Dict[str, Any],
     ) -> Tuple[Dict[str, Any], int]:
-        thresholds = default_pdp.get_thresholds(db)
-        trust_result = TrustEngine.evaluate_session(
-            db,
-            user=user,
-            session=session,
-            context=context,
-            thresholds=thresholds,
-            trigger_source="RESOURCE_REQUEST",
-        )
+        role = user.role.name if user.role else ""
+        ip_address = context.get("ip_address", "")
+        score_before = user.trust_score
 
-        # Pass device_trusted from TrustEngine into PDP context
-        pdp_context = dict(context)
-        pdp_context["device_trusted"] = trust_result["device_trusted"]
-
-        pdp_decision = default_pdp.evaluate_access(
-            db,
-            user=user,
-            resource=resource,
-            context=pdp_context,
-            action="read",
-        )
-
-        allow_base = int(thresholds.get("allow_threshold", 70))
-        step_up_floor = int(thresholds.get("step_up_threshold", 40))
-        freshness_sec = int(thresholds.get("step_up_freshness_seconds", 300))
-
-        effective_allow_threshold = min(
-            98,
-            max(
-                allow_base + int(resource.min_trust_offset or 0),
-                int(pdp_decision.required_min_trust or 0),
+        result = decide(
+            role=role,
+            status=user.status,
+            is_active=user.is_active,
+            totp_is_expired=totp_expired(
+                session.last_totp_verified_at, utcnow(), Config.TOTP_REVALIDATION_MINUTES
             ),
+            registered_ip=user.registered_ip,
+            request_ip=ip_address,
+            department=resource.department,
+            required_score=resource.required_trust_score,
+            trust_score=score_before,
         )
+        decision, reason_code, message = result.decision, result.reason_code, result.message
 
-        score = trust_result["score"]
-        now = utcnow()
-        step_up_fresh = bool(
-            session.step_up_verified_at
-            and (now - session.step_up_verified_at) <= timedelta(seconds=freshness_sec)
-        )
+        # The session monitor noticed something unusual (for example a new device)
+        if decision == "ALLOW" and session.status == "RESTRICTED":
+            decision, reason_code = "STEP_UP", "UNUSUAL_ACTIVITY"
+            message = "Unusual activity noticed. Enter a new 6-digit code to continue."
 
-        # Decision resolution
-        if not pdp_decision.allowed:
-            final_decision = "DENY"
-            reason = pdp_decision.reason
-            if not pdp_decision.rbac_passed:
-                AuditService.log_event(
-                    db,
-                    event_type="PRIVILEGE_MISUSE",
-                    decision="DENY",
-                    username=user.username,
-                    user_id=user.id,
-                    session_id=session.id,
-                    resource_slug=resource.slug,
-                    trust_score_before=trust_result["previous_score"],
-                    trust_score_after=score,
-                    ip_address=context.get("ip_address", ""),
-                    reason=reason,
-                )
-        elif session.status == "RESTRICTED":
-            final_decision = "STEP-UP" if score >= step_up_floor else "DENY"
-            reason = (
-                "Session is currently restricted; step-up TOTP verification required."
-                if final_decision == "STEP-UP"
-                else "Restricted session trust score is below minimum threshold."
+        # Extra rules the admin added on the Policies screen can only block, never allow
+        if decision == "ALLOW":
+            extra = default_pdp.evaluate_access(
+                db, user=user, resource=resource, context=context, action="read"
             )
-        elif score < step_up_floor:
-            final_decision = "DENY"
-            reason = (
-                f"Trust score ({score}) is below minimum threshold ({step_up_floor}) "
-                f"for '{resource.name}'."
-            )
-        elif score < effective_allow_threshold:
-            if step_up_fresh and session.status == "ACTIVE":
-                final_decision = "ALLOW"
-                reason = (
-                    f"Access allowed via recent TOTP step-up verification "
-                    f"(trust={score}, resource threshold={effective_allow_threshold})."
+            needed = int(extra.required_min_trust or 0)
+            if not extra.allowed or score_before < needed:
+                decision, reason_code = "DENY", "ADMIN_POLICY"
+                message = extra.reason if not extra.allowed else (
+                    f"Blocked by an admin policy: needs trust {needed}."
                 )
-            else:
-                final_decision = "STEP-UP"
-                session.status = "STEP_UP_REQUIRED"
-                reason = (
-                    f"Trust score ({score}) is below '{resource.sensitivity_level}' resource "
-                    f"threshold ({effective_allow_threshold}). Fresh TOTP step-up required."
-                )
-        else:
-            final_decision = "ALLOW"
-            reason = (
-                f"Access granted: RBAC, policies, and trust score ({score} >= "
-                f"{effective_allow_threshold}) satisfied."
+
+        for index, penalty in enumerate(result.penalties):
+            change_score(
+                db,
+                user,
+                new_score=score_before - PENALTY * (index + 1),
+                event_type=penalty,
+                reason=f"{PENALTY_TEXT[penalty]} ({resource.name})",
+                resource_slug=resource.slug,
+                attempted_ip=ip_address,
+                session_id=session.id,
             )
+        if result.penalties and user.trust_score <= Config.REVOKE_SESSION_AT_SCORE:
+            decision = "REVOKE_SESSION"
 
         AuditService.log_event(
             db,
             event_type="RESOURCE_ACCESS",
-            decision=final_decision,
+            decision=decision,
             username=user.username,
             user_id=user.id,
             session_id=session.id,
             resource_slug=resource.slug,
-            trust_score_before=trust_result["previous_score"],
-            trust_score_after=score,
-            ip_address=context.get("ip_address", ""),
-            reason=reason,
-            metadata={
-                "sensitivity": resource.sensitivity_level,
-                "effective_threshold": effective_allow_threshold,
-                "matched_policies": pdp_decision.matched_policies,
-            },
+            trust_score_before=score_before,
+            trust_score_after=user.trust_score,
+            ip_address=ip_address,
+            reason=message,
+            metadata={"reason_code": reason_code, "registered_ip": user.registered_ip},
         )
 
         payload: Dict[str, Any] = {
-            "decision": final_decision,
-            "access_granted": final_decision == "ALLOW",
-            "reason": reason,
-            "effective_threshold": effective_allow_threshold,
-            "step_up_floor": step_up_floor,
+            "decision": decision,
+            "access_granted": decision == "ALLOW",
+            "reason_code": reason_code,
+            "reason": message,
+            "trust_score": user.trust_score,
             "resource": {
-                "id": resource.id,
                 "name": resource.name,
                 "slug": resource.slug,
-                "category": resource.category,
-                "sensitivity_level": resource.sensitivity_level,
-                "required_permission": resource.required_permission,
-                "min_trust_offset": resource.min_trust_offset,
+                "department": resource.department,
+                "required_trust_score": resource.required_trust_score,
             },
-            "trust": trust_result,
-            "session_status": session.status,
-            "matched_policies": pdp_decision.matched_policies,
+            "step_up_required": decision == "STEP_UP",
+            "is_admin": role == ADMIN_ROLE,
         }
-
-        if final_decision == "ALLOW":
+        if decision == "ALLOW":
             payload["resource"]["content_preview"] = resource.content_preview
             return payload, 200
         return payload, 403

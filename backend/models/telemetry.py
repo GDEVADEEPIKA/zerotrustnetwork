@@ -36,6 +36,7 @@ class UserSession(Base):
     status = Column(String(32), nullable=False, default="ACTIVE")
     current_trust_score = Column(Integer, nullable=False, default=100)
     step_up_verified_at = Column(DateTime, nullable=True)
+    last_totp_verified_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)
     last_activity_at = Column(DateTime, nullable=False, default=utcnow)
     expires_at = Column(DateTime, nullable=False)
@@ -113,6 +114,28 @@ class SecurityEvent(Base):
     ip_address = Column(String(64), nullable=False, default="")
     description = Column(String(500), nullable=False)
     resolved = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow, index=True)
+
+    user = relationship("User")
+
+
+class TrustScoreEvent(Base):
+    """One row for every time a user's trust score changed."""
+
+    __tablename__ = "trust_score_events"
+
+    id = Column(AutoBigInt, primary_key=True, autoincrement=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    resource_slug = Column(String(100), nullable=True)
+    event_type = Column(String(40), nullable=False)
+    delta = Column(Integer, nullable=False)
+    previous_score = Column(Integer, nullable=False)
+    new_score = Column(Integer, nullable=False)
+    reason = Column(String(500), nullable=False, default="")
+    original_ip = Column(String(64), nullable=False, default="")
+    attempted_ip = Column(String(64), nullable=False, default="")
     created_at = Column(DateTime, nullable=False, default=utcnow, index=True)
 
     user = relationship("User")

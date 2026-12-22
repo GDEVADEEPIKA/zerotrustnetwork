@@ -1,15 +1,38 @@
 """Admin Management, Monitoring, Policies, Roles, and Thresholds API routes."""
 
+import ipaddress
+
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import desc
 
+from backend.access_rules import (
+    ADMIN_ROLE,
+    ALL_ROLES,
+    APPROVED,
+    DEPARTMENTS,
+    PENDING,
+    REJECTED,
+    REVOKED,
+    is_low_trust,
+)
 from backend.audit.logger import AuditService
 from backend.auth.service import AuthService, hash_password
-from backend.models.identity import Device, MfaSecret, Permission, Role, User
-from backend.models.policy import Policy
-from backend.models.telemetry import SecurityEvent, TrustHistory, UserSession
+from backend.models.identity import Device, MfaSecret, Permission, Role, User, utcnow
+from backend.models.policy import Policy, Resource
+from backend.models.telemetry import (
+    AuditLog,
+    SecurityEvent,
+    TrustHistory,
+    TrustScoreEvent,
+    UserSession,
+)
 from backend.pdp.service import default_pdp
 from backend.pep.middleware import ztna_protect
+from backend.trust_engine.user_score import (
+    LOW_TRUST_ALERT,
+    change_score,
+    terminate_all_sessions,
+)
 from backend.utils.validation import (
     validate_email,
     validate_password_strength,
@@ -17,6 +40,52 @@ from backend.utils.validation import (
 )
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+def _log(event_type: str, reason: str) -> None:
+    AuditService.log_event(
+        g.db,
+        event_type=event_type,
+        decision="ALLOW",
+        username=g.current_user.username,
+        user_id=g.current_user.id,
+        session_id=g.current_session.id,
+        ip_address=g.request_context.get("ip_address", ""),
+        reason=reason,
+    )
+
+
+def _serialize_user(u: User) -> dict:
+    return {
+        "id": u.id,
+        "full_name": u.full_name or u.username,
+        "username": u.username,
+        "email": u.email,
+        "role": u.role.name if u.role else "",
+        "requested_role": u.requested_role.name if u.requested_role else None,
+        "status": u.status,
+        "rejection_reason": u.rejection_reason,
+        "registered_ip": u.registered_ip,
+        "last_seen_ip": u.last_seen_ip,
+        "trust_score": u.trust_score,
+        "low_trust": u.status == APPROVED and is_low_trust(u.trust_score),
+        "is_active": u.is_active,
+        "is_locked": u.is_locked,
+        "failed_attempts": u.failed_attempts,
+        "mfa_enrolled": bool(u.mfa_secret and u.mfa_secret.is_enrolled),
+    }
+
+
+def _find_user(user_id: int):
+    return g.db.query(User).filter(User.id == user_id).first()
+
+
+def _not_found():
+    return jsonify({"error": "User not found."}), 404
+
+
+def _is_self(target: User) -> bool:
+    return target.id == g.current_user.id
 
 
 @admin_bp.get("/overview")
@@ -137,27 +206,7 @@ def resolve_alert(alert_id: int):
 def list_users():
     db = g.db
     users = db.query(User).order_by(User.id.asc()).all()
-    items = []
-    for u in users:
-        items.append(
-            {
-                "id": u.id,
-                "username": u.username,
-                "email": u.email,
-                "role": u.role.name if u.role else "employee",
-                "role_id": u.role_id,
-                "is_active": u.is_active,
-                "is_locked": u.is_locked,
-                "failed_attempts": u.failed_attempts,
-                "mfa_enrolled": bool(u.mfa_secret and u.mfa_secret.is_enrolled),
-                "normal_hours_start": u.normal_hours_start,
-                "normal_hours_end": u.normal_hours_end,
-                "baseline_ip": u.baseline_ip,
-                "baseline_country": u.baseline_country,
-                "device_count": len(u.devices),
-            }
-        )
-    return jsonify({"users": items}), 200
+    return jsonify({"users": [_serialize_user(u) for u in users]}), 200
 
 
 @admin_bp.post("/users")
@@ -175,35 +224,29 @@ def create_user():
     if not ok_p:
         return jsonify({"error": password}), 400
 
-    role_name = str(body.get("role", "employee")).strip().lower()
+    role_name = str(body.get("role", "")).strip().lower()
     role = db.query(Role).filter(Role.name == role_name).first()
-    if not role:
-        return jsonify({"error": f"Unknown role '{role_name}'."}), 400
-
+    if role_name not in ALL_ROLES or not role:
+        return jsonify({"error": "Choose a valid role."}), 400
     if db.query(User).filter((User.username == username) | (User.email == email)).first():
         return jsonify({"error": "Username or email already exists."}), 409
 
+    registered_ip = str(body.get("registered_ip") or g.request_context["ip_address"])[:64]
     user = User(
         username=username,
         email=email,
+        full_name=str(body.get("full_name") or username)[:160],
         password_hash=hash_password(password),
         role_id=role.id,
-        normal_hours_start=int(body.get("normal_hours_start", 8)),
-        normal_hours_end=int(body.get("normal_hours_end", 20)),
+        status=APPROVED,
+        registered_ip=registered_ip,
+        baseline_ip=registered_ip,
+        reviewed_by=g.current_user.username,
+        reviewed_at=utcnow(),
     )
     db.add(user)
     db.flush()
-
-    AuditService.log_event(
-        db,
-        event_type="ADMIN_USER_CREATED",
-        decision="ALLOW",
-        username=g.current_user.username,
-        user_id=g.current_user.id,
-        session_id=g.current_session.id,
-        ip_address=g.request_context.get("ip_address", ""),
-        reason=f"Created user '{username}' with role '{role.name}'.",
-    )
+    _log("ADMIN_USER_CREATED", f"Created user '{username}' with role '{role.name}'.")
     return jsonify({"message": "User created.", "id": user.id, "username": user.username}), 201
 
 
@@ -462,3 +505,266 @@ def update_thresholds():
         reason=f"Updated adaptive thresholds: {updated}",
     )
     return jsonify({"thresholds": updated}), 200
+
+
+# ---------------- Registration requests ----------------
+
+@admin_bp.post("/users/<int:user_id>/approve")
+@ztna_protect(required_permission="admin:manage")
+def approve_user(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    if target.status not in (PENDING, REJECTED, REVOKED):
+        return jsonify({"error": "This user is already approved."}), 409
+    if target.requested_role_id and target.status == PENDING:
+        target.role_id = target.requested_role_id
+    target.status = APPROVED
+    target.is_active = True
+    target.rejection_reason = None
+    target.reviewed_by = g.current_user.username
+    target.reviewed_at = utcnow()
+    g.db.flush()
+    g.db.refresh(target)
+    change_score(g.db, target, new_score=100, event_type="APPROVED",
+                 reason="Account approved; trust starts at 100.")
+    _log("ADMIN_USER_APPROVED", f"Approved '{target.username}' as {target.role.name}.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+@admin_bp.post("/users/<int:user_id>/reject")
+@ztna_protect(required_permission="admin:manage")
+def reject_user(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    if target.status != PENDING:
+        return jsonify({"error": "Only a waiting request can be rejected."}), 409
+    body = request.get_json(silent=True) or {}
+    target.status = REJECTED
+    target.is_active = False
+    target.rejection_reason = str(body.get("reason", "")).strip()[:255] or None
+    target.reviewed_by = g.current_user.username
+    target.reviewed_at = utcnow()
+    _log("ADMIN_USER_REJECTED", f"Rejected '{target.username}'.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+# ---------------- Changing a user ----------------
+
+@admin_bp.put("/users/<int:user_id>/role")
+@ztna_protect(required_permission="admin:manage")
+def change_role(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    if _is_self(target):
+        return jsonify({"error": "You cannot change your own role."}), 400
+    name = str((request.get_json(silent=True) or {}).get("role", ""))
+    role = g.db.query(Role).filter(Role.name == name).first()
+    if name not in ALL_ROLES or not role:
+        return jsonify({"error": "Choose a valid role."}), 400
+    target.role = role
+    terminate_all_sessions(g.db, target, "Your role was changed. Please sign in again.",
+                           g.current_user.username)
+    _log("ADMIN_ROLE_CHANGED", f"Changed '{target.username}' to {name}.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+@admin_bp.post("/users/<int:user_id>/revoke")
+@ztna_protect(required_permission="admin:manage")
+def revoke_access(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    if _is_self(target):
+        return jsonify({"error": "You cannot remove your own access."}), 400
+    target.status = REVOKED
+    target.is_active = False
+    terminate_all_sessions(g.db, target, "Access removed by the admin.", g.current_user.username)
+    _log("ADMIN_ACCESS_REVOKED", f"Removed access for '{target.username}'.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+@admin_bp.put("/users/<int:user_id>/active")
+@ztna_protect(required_permission="admin:manage")
+def set_active(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    if _is_self(target):
+        return jsonify({"error": "You cannot switch off your own account."}), 400
+    if target.status != APPROVED:
+        return jsonify({"error": "Approve this user first."}), 409
+    value = (request.get_json(silent=True) or {}).get("is_active")
+    if not isinstance(value, bool):
+        return jsonify({"error": "is_active must be true or false."}), 400
+    target.is_active = value
+    if not value:
+        terminate_all_sessions(g.db, target, "Account switched off.", g.current_user.username)
+    _log("ADMIN_ACTIVE_CHANGED", f"Set '{target.username}' active={value}.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+@admin_bp.post("/users/<int:user_id>/revoke-sessions")
+@ztna_protect(required_permission="admin:manage")
+def revoke_user_sessions(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    count = terminate_all_sessions(g.db, target, "Signed out by the admin.",
+                                   g.current_user.username)
+    _log("ADMIN_SESSIONS_REVOKED", f"Signed out '{target.username}' ({count} session(s)).")
+    return jsonify({"revoked": count}), 200
+
+
+@admin_bp.put("/users/<int:user_id>/registered-ip")
+@ztna_protect(required_permission="admin:manage")
+def set_registered_ip(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    raw = str((request.get_json(silent=True) or {}).get("registered_ip", "")).strip()
+    try:
+        new_ip = str(ipaddress.ip_address(raw))
+    except ValueError:
+        return jsonify({"error": "That is not a valid IP address."}), 400
+    old_ip = target.registered_ip
+    target.registered_ip = new_ip
+    target.baseline_ip = new_ip
+    _log("ADMIN_IP_CHANGED", f"Registered IP of '{target.username}': {old_ip} -> {new_ip}.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+@admin_bp.put("/users/<int:user_id>/trust-score")
+@ztna_protect(required_permission="admin:manage")
+def set_trust_score(user_id: int):
+    target = _find_user(user_id)
+    if not target:
+        return _not_found()
+    body = request.get_json(silent=True) or {}
+    score = body.get("score")
+    if type(score) is not int or not 0 <= score <= 100:
+        return jsonify({"error": "score must be a whole number from 0 to 100."}), 400
+    reason = str(body.get("reason", "")).strip() or "Changed by admin."
+    change_score(g.db, target, new_score=score, event_type="ADMIN_ADJUSTMENT",
+                 reason=f"{reason} (by {g.current_user.username})")
+    _log("ADMIN_TRUST_CHANGED", f"Trust of '{target.username}' set to {score}.")
+    return jsonify({"user": _serialize_user(target)}), 200
+
+
+# ---------------- Monitoring ----------------
+
+@admin_bp.get("/notifications")
+@ztna_protect(required_permission="admin:manage")
+def notifications():
+    """What the bell at the top of the admin screen shows."""
+    db = g.db
+    items = [
+        {
+            "kind": "REGISTRATION",
+            "id": f"reg-{u.id}",
+            "message": f"{u.full_name} is waiting for approval.",
+            "created_at": u.created_at.isoformat() + "Z",
+        }
+        for u in db.query(User).filter(User.status == PENDING).order_by(User.id.desc()).all()
+    ]
+    alerts = (
+        db.query(SecurityEvent)
+        .filter(SecurityEvent.event_type == LOW_TRUST_ALERT, SecurityEvent.resolved.is_(False))
+        .order_by(desc(SecurityEvent.id))
+        .limit(30)
+        .all()
+    )
+    items += [
+        {
+            "kind": LOW_TRUST_ALERT,
+            "id": f"alert-{a.id}",
+            "alert_id": a.id,
+            "message": a.description,
+            "created_at": a.created_at.isoformat() + "Z",
+        }
+        for a in alerts
+    ]
+    low = [
+        u.id
+        for u in db.query(User).filter(User.status == APPROVED).all()
+        if is_low_trust(u.trust_score)
+    ]
+    return jsonify({"items": items, "low_trust_user_ids": low}), 200
+
+
+@admin_bp.get("/summary")
+@ztna_protect(required_permission="admin:manage")
+def summary():
+    db = g.db
+    users = db.query(User).all()
+    approved = [u for u in users if u.status == APPROVED]
+    resources = db.query(Resource).order_by(Resource.department, Resource.required_trust_score).all()
+    requests_ = (
+        db.query(AuditLog)
+        .filter(AuditLog.event_type == "RESOURCE_ACCESS")
+        .order_by(desc(AuditLog.id))
+        .limit(20)
+        .all()
+    )
+    return jsonify(
+        {
+            "counts": {
+                "registered": len(users),
+                "approved": len(approved),
+                "pending": sum(u.status == PENDING for u in users),
+                "active_sessions": db.query(UserSession)
+                .filter(UserSession.status != "TERMINATED", UserSession.expires_at > utcnow())
+                .count(),
+                "low_trust": sum(is_low_trust(u.trust_score) for u in approved),
+                "blocked_attempts": db.query(AuditLog)
+                .filter(AuditLog.event_type == "RESOURCE_ACCESS", AuditLog.decision != "ALLOW")
+                .count(),
+                "per_role": {
+                    name: sum((u.role and u.role.name == name) for u in approved)
+                    for name in [*DEPARTMENTS, ADMIN_ROLE]
+                },
+            },
+            "resources": [
+                {
+                    "name": r.name,
+                    "slug": r.slug,
+                    "department": r.department,
+                    "required_trust_score": r.required_trust_score,
+                }
+                for r in resources
+            ],
+            "recent_requests": [AuditService.serialize_log(r) for r in requests_],
+        }
+    ), 200
+
+
+@admin_bp.get("/trust-events")
+@ztna_protect(required_permission="admin:manage")
+def trust_events():
+    query = g.db.query(TrustScoreEvent)
+    user_id = request.args.get("user_id", type=int)
+    if user_id:
+        query = query.filter(TrustScoreEvent.user_id == user_id)
+    rows = query.order_by(desc(TrustScoreEvent.id)).limit(200).all()
+    return jsonify(
+        {
+            "events": [
+                {
+                    "id": e.id,
+                    "username": e.user.username if e.user else "unknown",
+                    "resource_slug": e.resource_slug,
+                    "event_type": e.event_type,
+                    "delta": e.delta,
+                    "previous_score": e.previous_score,
+                    "new_score": e.new_score,
+                    "reason": e.reason,
+                    "original_ip": e.original_ip,
+                    "attempted_ip": e.attempted_ip,
+                    "created_at": e.created_at.isoformat() + "Z",
+                }
+                for e in rows
+            ]
+        }
+    ), 200
