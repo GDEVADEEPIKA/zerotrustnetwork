@@ -1,7 +1,7 @@
 """Idempotent seed script for roles, permissions, demo users, devices, resources, and policies."""
 
 from backend.auth.service import hash_password
-from backend.auth.totp import encrypt_totp_secret
+from backend.auth.totp import encrypt_totp_secret, generate_totp_secret
 from backend.config import Config, DEFAULT_THRESHOLDS
 from backend.extensions import create_all_tables, db_session, init_engine
 from backend.models.identity import (
@@ -32,7 +32,7 @@ DEMO_TOTP_SEEDS = {
 }
 
 
-def seed_database(database_url: str | None = None) -> None:
+def seed_database(database_url: str | None = None, random_totp: bool = False) -> None:
     init_engine(database_url or Config.get_database_url())
     create_all_tables()
 
@@ -144,7 +144,9 @@ def seed_database(database_url: str | None = None) -> None:
 
             mfa = db.query(MfaSecret).filter(MfaSecret.user_id == user.id).first()
             if not mfa:
-                raw_seed = DEMO_TOTP_SEEDS[username]
+                # random_totp=True: every install gets its own secret, so two copies of the
+                # project never share an authenticator key. Fixed seeds are for tests only.
+                raw_seed = generate_totp_secret() if random_totp else DEMO_TOTP_SEEDS[username]
                 db.add(
                     MfaSecret(
                         user_id=user.id,
@@ -459,7 +461,7 @@ def seed_database(database_url: str | None = None) -> None:
 
 
 if __name__ == "__main__":
-    seed_database()
+    seed_database(random_totp=True)
     print("Database seeded successfully.")
     print("Demo accounts (password: Demo@1234):")
     print("  - admin    (role: admin)")

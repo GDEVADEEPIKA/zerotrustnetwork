@@ -214,10 +214,11 @@ class AuthService:
             "username": user.username,
             "role": user.role.name if user.role else "employee",
         }
-        # Always include the QR / manual key so it is shown on every login.
-        response["enrollment"] = AuthService.prepare_totp_enrollment(
-            db, user, always_show=True
-        )
+        # QR / manual key: only until enrolled, unless ALWAYS_SHOW_TOTP_QR=true (demo mode).
+        if not mfa_enrolled or Config.ALWAYS_SHOW_TOTP_QR:
+            response["enrollment"] = AuthService.prepare_totp_enrollment(
+                db, user, always_show=Config.ALWAYS_SHOW_TOTP_QR
+            )
 
         return response, 200
 

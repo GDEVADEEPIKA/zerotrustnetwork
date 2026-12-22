@@ -54,6 +54,9 @@ class Config:
     FLASK_ENV = os.getenv("FLASK_ENV", "development")
     TESTING = os.getenv("TESTING", "false").lower() == "true"
     HTTPS_ENABLED = os.getenv("HTTPS_ENABLED", "false").lower() == "true"
+    # false (default): the QR/secret is shown only until the first successful TOTP code,
+    # which binds the account to one authenticator. true: show it on every login (demo only).
+    ALWAYS_SHOW_TOTP_QR = os.getenv("ALWAYS_SHOW_TOTP_QR", "false").lower() == "true"
 
     # Database
     DB_BACKEND = os.getenv("DB_BACKEND", "sqlite").lower()
