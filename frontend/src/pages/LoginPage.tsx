@@ -23,7 +23,7 @@ export const LoginPage: React.FC = () => {
 
   const [step, setStep] = useState<"credentials" | "totp">("credentials");
   const [username, setUsername] = useState("admin");
-  const [password, setPassword] = useState("Demo@1234");
+  const [password, setPassword] = useState("");
   const [useTrustedDevice, setUseTrustedDevice] = useState(true);
 
   const [preAuthToken, setPreAuthToken] = useState("");
@@ -116,7 +116,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-2">
             <p className="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">
-              Demo Accounts (Password: <code className="text-cyan-400">Demo@1234</code>)
+              Demo Accounts
             </p>
             <div className="grid grid-cols-2 gap-1.5 text-slate-400">
               {["admin", "alice", "bob", "carol", "dave"].map((u) => (
@@ -125,7 +125,7 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setUsername(u);
-                    setPassword("Demo@1234");
+                    setPassword("");
                     setStep("credentials");
                     setError(null);
                   }}

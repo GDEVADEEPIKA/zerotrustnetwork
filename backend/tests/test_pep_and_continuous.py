@@ -6,6 +6,7 @@ from backend.audit.logger import sanitize_metadata
 from backend.extensions import db_session, rate_limiter
 from backend.models.identity import User
 from backend.seed import DEMO_TOTP_SEEDS
+from backend.tests.conftest import TEST_PASSWORD
 from backend.tests.conftest import login_demo_user
 
 
@@ -108,7 +109,7 @@ def test_lockout_and_admin_unlock(app_ctx):
 
     login_ok = client.post(
         "/api/auth/login",
-        json={"username": "alice", "password": "Demo@1234"},
+        json={"username": "alice", "password": TEST_PASSWORD},
     )
     assert login_ok.status_code == 200
 

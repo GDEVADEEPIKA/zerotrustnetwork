@@ -1,17 +1,20 @@
 """Controlled Attack Simulation & Evaluation Harness (ZTNA ON vs Traditional Login-Only)."""
 
+import secrets
 import time
 from typing import Any, Dict, List, Optional
 import pyotp
 from flask import current_app
 
 from backend.auth.service import hash_password
-from backend.auth.totp import encrypt_totp_secret
+from backend.auth.totp import encrypt_totp_secret, generate_totp_secret
 from backend.extensions import db_session, rate_limiter
 from backend.models.identity import Device, MfaSecret, Role, User, utcnow
 from backend.models.telemetry import AuditLog, ContextEvent, UserSession
 
-SIM_SECRET = "SIMULATIONTOTPSEEDABCDEFGH234567"
+# Random per process, so the sandbox account has no publicly known credentials.
+SIM_PASSWORD = secrets.token_urlsafe(16)
+SIM_SECRET = generate_totp_secret()
 SIM_FP = "fp-sim-victim-laptop"
 
 
@@ -24,7 +27,7 @@ def _ensure_sim_user(username: str = "sim_victim", role_name: str = "employee") 
             user = User(
                 username=username,
                 email=f"{username}@sim.ztna.local",
-                password_hash=hash_password("SimPass@1234"),
+                password_hash=hash_password(SIM_PASSWORD),
                 role_id=role.id,
                 is_active=True,
                 is_locked=False,
@@ -39,6 +42,7 @@ def _ensure_sim_user(username: str = "sim_victim", role_name: str = "employee") 
             db.add(user)
             db.flush()
         else:
+            user.password_hash = hash_password(SIM_PASSWORD)
             user.is_locked = False
             user.failed_attempts = 0
             user.locked_until = None
@@ -90,7 +94,7 @@ def _mint_sim_session(client, username: str = "sim_victim") -> str:
     rate_limiter.reset()
     r1 = client.post(
         "/api/auth/login",
-        json={"username": username, "password": "SimPass@1234"},
+        json={"username": username, "password": SIM_PASSWORD},
         headers={"X-Device-Fingerprint": SIM_FP, "X-Simulated-Hour": "12"},
     )
     pre_token = r1.get_json()["pre_auth_token"]
@@ -248,7 +252,7 @@ class AttackSimulationHarness:
         if name == "totp_replay":
             r1 = client.post(
                 "/api/auth/login",
-                json={"username": "sim_victim", "password": "SimPass@1234"},
+                json={"username": "sim_victim", "password": SIM_PASSWORD},
                 headers={"X-Device-Fingerprint": SIM_FP, "X-Simulated-Hour": "12"},
             )
             pre1 = r1.get_json()["pre_auth_token"]
@@ -261,7 +265,7 @@ class AttackSimulationHarness:
             # Replay same code + wrong guesses
             r_login2 = client.post(
                 "/api/auth/login",
-                json={"username": "sim_victim", "password": "SimPass@1234"},
+                json={"username": "sim_victim", "password": SIM_PASSWORD},
                 headers={"X-Device-Fingerprint": SIM_FP, "X-Simulated-Hour": "12"},
             )
             pre2 = r_login2.get_json()["pre_auth_token"]

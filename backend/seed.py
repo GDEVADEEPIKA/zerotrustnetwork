@@ -14,7 +14,9 @@ from backend.models.identity import (
     utcnow,
 )
 from datetime import timedelta
+import os
 import random
+import secrets
 
 from backend.models.network import IpThreatEntry, NetworkFlow, NetworkNode, NetworkRule
 from backend.models.policy import Policy, Resource
@@ -32,7 +34,18 @@ DEMO_TOTP_SEEDS = {
 }
 
 
-def seed_database(database_url: str | None = None, random_totp: bool = False) -> None:
+def seed_database(
+    database_url: str | None = None,
+    random_totp: bool = False,
+    password: str | None = None,
+) -> dict[str, str]:
+    """Seed the database and return {username: password} for newly created users.
+
+    No password is stored in the source. It comes from the `password` argument or
+    DEMO_PASSWORD; if neither is set, each new account gets its own random one.
+    """
+    password = password or os.getenv("DEMO_PASSWORD")
+    created: dict[str, str] = {}
     init_engine(database_url or Config.get_database_url())
     create_all_tables()
 
@@ -119,15 +132,15 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
             ("carol", "carol@ztna.local", "hr", "fp-carol-laptop", "Carol HR MacBook", "macOS 15.0"),
             ("dave", "dave@ztna.local", "engineer", "fp-dave-laptop", "Dave Linux DevBox", "Ubuntu 24.04 LTS"),
         ]
-        demo_pw_hash = hash_password("Demo@1234")
-
         for username, email, role_name, fp_hash, dev_name, os_info in demo_users:
             user = db.query(User).filter(User.username == username).first()
             if not user:
+                user_pw = password or secrets.token_urlsafe(12)
+                created[username] = user_pw
                 user = User(
                     username=username,
                     email=email,
-                    password_hash=demo_pw_hash,
+                    password_hash=hash_password(user_pw),
                     role_id=roles_by_name[role_name].id,
                     is_active=True,
                     is_locked=False,
@@ -458,14 +471,15 @@ def seed_database(database_url: str | None = None, random_totp: bool = False) ->
                 mins_ago = int(((total - idx) / max(1, total)) * 18)
                 fl.timestamp = now - timedelta(minutes=mins_ago, seconds=random.randint(0, 55))
 
+    return created
 
 
 if __name__ == "__main__":
-    seed_database(random_totp=True)
+    new_accounts = seed_database(random_totp=True)
     print("Database seeded successfully.")
-    print("Demo accounts (password: Demo@1234):")
-    print("  - admin    (role: admin)")
-    print("  - alice    (role: employee)")
-    print("  - bob      (role: finance)")
-    print("  - carol    (role: hr)")
-    print("  - dave     (role: engineer)")
+    if new_accounts:
+        print("New demo accounts (save these now, they are not shown again):")
+        for username, user_password in new_accounts.items():
+            print(f"  - {username:<6} {user_password}")
+    else:
+        print("Demo accounts already exist; passwords unchanged.")
