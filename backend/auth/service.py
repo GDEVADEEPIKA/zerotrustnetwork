@@ -214,17 +214,20 @@ class AuthService:
             "username": user.username,
             "role": user.role.name if user.role else "employee",
         }
-        if not mfa_enrolled:
-            enrol_data = AuthService.prepare_totp_enrollment(db, user)
-            response["enrollment"] = enrol_data
+        # Always include the QR / manual key so it is shown on every login.
+        response["enrollment"] = AuthService.prepare_totp_enrollment(
+            db, user, always_show=True
+        )
 
         return response, 200
 
     @staticmethod
-    def prepare_totp_enrollment(db: Session, user: User) -> Dict[str, Any]:
+    def prepare_totp_enrollment(
+        db: Session, user: User, always_show: bool = False
+    ) -> Dict[str, Any]:
         """Return or create an encrypted TOTP secret and QR code for first-time enrollment."""
         mfa_record = db.query(MfaSecret).filter(MfaSecret.user_id == user.id).first()
-        if mfa_record and mfa_record.is_enrolled:
+        if mfa_record and mfa_record.is_enrolled and not always_show:
             return {"already_enrolled": True}
 
         if mfa_record:

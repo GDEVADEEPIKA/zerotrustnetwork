@@ -231,12 +231,12 @@ export const LoginPage: React.FC = () => {
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Step 2 of 2: {mfaEnrolled
-                    ? "Enter the 6-digit code from your authenticator app."
+                    ? "Scan the QR code below (or use the key) in Google Authenticator / Authy, then enter the 6-digit code."
                     : "Scan the QR code below in Google Authenticator / Authy, then enter your first 6-digit code."}
                 </p>
               </div>
 
-              {!mfaEnrolled && enrollment?.qr_code_data_uri && (
+              {enrollment?.qr_code_data_uri && (
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 flex flex-col sm:flex-row items-center gap-4">
                   <img
                     src={enrollment.qr_code_data_uri}

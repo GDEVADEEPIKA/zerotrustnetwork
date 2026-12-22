@@ -62,7 +62,7 @@ def totp_enroll():
         user = db.query(User).filter(User.id == int(payload["sub"])).first()
         if not user:
             return jsonify({"error": "User not found."}), 404
-        enrol = AuthService.prepare_totp_enrollment(db, user)
+        enrol = AuthService.prepare_totp_enrollment(db, user, always_show=True)
         return jsonify(enrol), 200
 
 
