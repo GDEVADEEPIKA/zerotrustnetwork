@@ -116,7 +116,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-2">
             <p className="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">
-              Demo Accounts (Password: <code className="text-cyan-400">Demo@1234</code>)
+              Demo Accounts (Password: <code className="text-cyan-400 normal-case">Demo@1234</code>)
             </p>
             <div className="grid grid-cols-2 gap-1.5 text-slate-400">
               {["admin", "alice", "bob", "carol", "dave"].map((u) => (
