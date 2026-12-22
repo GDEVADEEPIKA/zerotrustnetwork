@@ -313,10 +313,6 @@ class TrustEngine:
         else:
             decision = "DENY"
 
-        # If score dropped below allow threshold compared to previous, invalidate old step-up grace
-        if final_score < allow_th and previous_score >= allow_th:
-            session.step_up_verified_at = None
-
         session.current_trust_score = final_score
 
         if record_history:

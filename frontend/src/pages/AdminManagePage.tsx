@@ -17,7 +17,7 @@ export const AdminManagePage: React.FC = () => {
   const [thresholds, setThresholds] = useState<any>({
     allow_threshold: 70,
     step_up_threshold: 40,
-    step_up_freshness_seconds: 300,
+    step_up_freshness_seconds: 2700,
     session_idle_terminate_seconds: 900,
     terminate_threshold: 20,
   });

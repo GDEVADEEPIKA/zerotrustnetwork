@@ -41,7 +41,7 @@ TRUST_WEIGHTS = {
 DEFAULT_THRESHOLDS = {
     "allow_threshold": 70,
     "step_up_threshold": 40,
-    "step_up_freshness_seconds": 300,
+    "step_up_freshness_seconds": 2700,
     "session_idle_terminate_seconds": 900,
     "restrict_threshold": 40,
     "terminate_threshold": 20,
@@ -88,7 +88,7 @@ class Config:
         "dev-only-insecure-jwt-secret-change-in-env-32bytes",
     )
     JWT_ALGORITHM = "HS256"
-    JWT_ACCESS_EXPIRES_MINUTES = int(os.getenv("JWT_ACCESS_EXPIRES_MINUTES", "15"))
+    JWT_ACCESS_EXPIRES_MINUTES = int(os.getenv("JWT_ACCESS_EXPIRES_MINUTES", "45"))
     JWT_PREAUTH_EXPIRES_MINUTES = 5
 
     # MFA (Fernet key for encrypting TOTP secrets at rest)
