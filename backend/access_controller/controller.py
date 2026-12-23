@@ -5,6 +5,7 @@ from typing import Any, Dict, Tuple
 from sqlalchemy.orm import Session
 
 from backend.audit.logger import AuditService
+from backend.auth.service import AuthService
 from backend.models.identity import User, utcnow
 from backend.models.policy import Resource
 from backend.models.telemetry import UserSession
@@ -46,8 +47,11 @@ class ResourceAccessController:
             action="read",
         )
 
+        role_name = user.role.name if user.role else "employee"
+        role_policy = default_pdp.get_role_policy(db, role_name)
         allow_base = int(thresholds.get("allow_threshold", 70))
         step_up_floor = int(thresholds.get("step_up_threshold", 40))
+        stop_floor = int(role_policy.get("stop_threshold", thresholds.get("terminate_threshold", 20)))
         freshness_sec = int(thresholds.get("step_up_freshness_seconds", 300))
 
         effective_allow_threshold = min(
@@ -65,8 +69,28 @@ class ResourceAccessController:
             and (now - session.step_up_verified_at) <= timedelta(seconds=freshness_sec)
         )
 
+        # Enforce hard per-role stop limit: immediately terminate session & notify admin
+        stopped_by_policy = False
+        if score < stop_floor:
+            stop_msg = (
+                f"Process stopped by '{role_name}' policy: trust score ({score}) "
+                f"is below stop limit ({stop_floor}). Admin notified."
+            )
+            AuthService.terminate_session(db, session, stop_msg, user.username)
+            AuditService.log_security_event(
+                db,
+                severity="CRITICAL",
+                event_type="TRUST_THRESHOLD_STOP",
+                user_id=user.id,
+                session_id=session.id,
+                ip_address=context.get("ip_address", ""),
+                description=stop_msg,
+            )
+            final_decision = "DENY"
+            reason = stop_msg
+            stopped_by_policy = True
         # Decision resolution
-        if not pdp_decision.allowed:
+        elif not pdp_decision.allowed:
             final_decision = "DENY"
             reason = pdp_decision.reason
             if not pdp_decision.rbac_passed:
@@ -153,6 +177,9 @@ class ResourceAccessController:
             },
             "trust": trust_result,
             "session_status": session.status,
+            "session_terminated": stopped_by_policy,
+            "stopped_by_policy": stopped_by_policy,
+            "stop_threshold": stop_floor,
             "matched_policies": pdp_decision.matched_policies,
         }
 

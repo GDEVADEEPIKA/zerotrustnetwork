@@ -39,8 +39,15 @@ CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(80) NOT NULL UNIQUE,
     email VARCHAR(160) NOT NULL UNIQUE,
+    full_name VARCHAR(120) NOT NULL DEFAULT '',
     password_hash VARCHAR(255) NOT NULL,
     role_id INT NOT NULL,
+    requested_role_id INT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'APPROVED',
+    registered_ip VARCHAR(64) NULL,
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    rejection_reason VARCHAR(500) NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     is_locked BOOLEAN NOT NULL DEFAULT FALSE,
     failed_attempts INT NOT NULL DEFAULT 0,
@@ -53,7 +60,10 @@ CREATE TABLE IF NOT EXISTS users (
     baseline_lon DOUBLE NOT NULL DEFAULT 77.5946,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES roles(id),
-    INDEX idx_users_username (username)
+    CONSTRAINT fk_user_req_role FOREIGN KEY (requested_role_id) REFERENCES roles(id) ON DELETE SET NULL,
+    CONSTRAINT fk_user_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_users_username (username),
+    INDEX idx_users_status (status)
 ) ENGINE=InnoDB;
 
 -- 5. mfa_secrets (TOTP secret encrypted at rest using Fernet)

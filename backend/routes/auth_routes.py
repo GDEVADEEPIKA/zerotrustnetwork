@@ -3,11 +3,15 @@
 from flask import Blueprint, jsonify, request
 
 from backend.auth.service import AuthService, decode_token
+from backend.config import ROLE_POLICIES, SELF_REGISTER_ROLES
 from backend.extensions import db_session, rate_limiter
-from backend.models.identity import User, utcnow
+from backend.models.identity import Role, User, utcnow
 from backend.models.telemetry import UserSession
 from backend.utils.validation import (
     extract_request_context,
+    validate_email,
+    validate_full_name,
+    validate_registration_password,
     validate_totp_code,
     validate_username,
 )
@@ -20,6 +24,82 @@ def _extract_bearer_token() -> str:
     if header.startswith("Bearer "):
         return header[7:].strip()
     return ""
+
+
+@auth_bp.get("/roles")
+def list_public_roles():
+    """Return allowed roles for anonymous 'Request Access' registration."""
+    with db_session() as db:
+        roles = (
+            db.query(Role)
+            .filter(Role.name.in_(SELF_REGISTER_ROLES))
+            .order_by(Role.name.asc())
+            .all()
+        )
+        return jsonify(
+            {
+                "roles": [
+                    {
+                        "id": r.id,
+                        "name": r.name,
+                        "label": ROLE_POLICIES.get(r.name, {}).get(
+                            "label", r.name.replace("_", " ").title()
+                        ),
+                        "description": r.description,
+                    }
+                    for r in roles
+                ]
+            }
+        ), 200
+
+
+@auth_bp.post("/register")
+def register():
+    """Public self-registration ('Request Access') creating a PENDING user."""
+    body = request.get_json(silent=True) or {}
+    context = extract_request_context(request, body)
+
+    allowed_ip, _ = rate_limiter.is_allowed(
+        f"register:ip:{context['ip_address']}", limit=20, window_seconds=300
+    )
+    if not allowed_ip:
+        return jsonify({"error": "Too many access requests. Please try again later."}), 429
+
+    ok_name, full_name_or_err = validate_full_name(body.get("full_name", ""))
+    if not ok_name:
+        return jsonify({"error": full_name_or_err}), 400
+
+    ok_user, username_or_err = validate_username(body.get("username", ""))
+    if not ok_user:
+        return jsonify({"error": username_or_err}), 400
+
+    ok_email, email_or_err = validate_email(body.get("email", ""))
+    if not ok_email:
+        return jsonify({"error": email_or_err}), 400
+
+    ok_pw, password_or_err = validate_registration_password(body.get("password", ""))
+    if not ok_pw:
+        return jsonify({"error": password_or_err}), 400
+
+    confirm_password = body.get("confirm_password", "")
+    if not isinstance(confirm_password, str) or confirm_password != password_or_err:
+        return jsonify({"error": "Password and confirm password do not match."}), 400
+
+    requested_role = str(body.get("requested_role", "")).strip().lower()
+    if not requested_role:
+        return jsonify({"error": "Requested role is required."}), 400
+
+    with db_session() as db:
+        result, status = AuthService.register_user(
+            db,
+            full_name=full_name_or_err,
+            username=username_or_err,
+            email=email_or_err,
+            password=password_or_err,
+            requested_role=requested_role,
+            context=context,
+        )
+        return jsonify(result), status
 
 
 @auth_bp.post("/login")

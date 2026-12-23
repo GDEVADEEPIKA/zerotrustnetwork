@@ -67,7 +67,12 @@ class LocalJsonPolicyEvaluator(PolicyEvaluator):
 
         # 2. Evaluate active JSON policies ordered by priority
         ordered = sorted(
-            [p for p in policies if p.get("is_active") and p.get("name") != "__trust_thresholds__"],
+            [
+                p
+                for p in policies
+                if p.get("is_active")
+                and p.get("name") not in ("__trust_thresholds__", "__role_policies__")
+            ],
             key=lambda p: p.get("priority", 100),
         )
         matched_names: List[str] = []

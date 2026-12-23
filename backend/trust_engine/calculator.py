@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import DEFAULT_THRESHOLDS, TRUST_WEIGHTS
 from backend.models.identity import Device, User, utcnow
-from backend.models.telemetry import AuditLog, ContextEvent, TrustHistory, UserSession
+from backend.models.telemetry import AuditLog, ContextEvent, SecurityEvent, TrustHistory, UserSession
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -304,14 +304,73 @@ class TrustEngine:
         # Clamp to 0..100
         final_score = max(0, min(100, score))
 
+        role_name = user.role.name if user.role else "employee"
+        role_policy = None
+        try:
+            from backend.pdp.service import default_pdp
+
+            role_policy = default_pdp.get_role_policy(db, role_name)
+        except Exception:
+            role_policy = None
+
         allow_th = int(th.get("allow_threshold", 70))
         step_up_th = int(th.get("step_up_threshold", 40))
+        stop_th = int(
+            role_policy.get("stop_threshold", th.get("terminate_threshold", 20))
+            if role_policy
+            else th.get("terminate_threshold", 20)
+        )
         if final_score >= allow_th:
             decision = "ALLOW"
         elif final_score >= step_up_th:
             decision = "STEP-UP"
         else:
             decision = "DENY"
+
+        # Detect suspicious active factors and emit deduped SecurityEvent for admin red badge
+        active_factors = [f for f in factors if f.get("active") and f.get("penalty", 0) < 0]
+        if active_factors and trigger_source not in ("TEST_DRY_RUN",):
+            recent_cutoff = now - timedelta(seconds=60)
+            if final_score < stop_th:
+                sev = "CRITICAL"
+                evt_type = "TRUST_BELOW_STOP_LIMIT"
+            elif impossible_travel or token_reused or final_score < step_up_th:
+                sev = "HIGH"
+                evt_type = "SUSPICIOUS_ACTIVITY"
+            else:
+                sev = "MEDIUM"
+                evt_type = "TRUST_SCORE_DROP"
+
+            # Avoid spamming duplicate unresolved alerts for the same session & event type within 60s
+            existing_alert = (
+                db.query(SecurityEvent)
+                .filter(
+                    SecurityEvent.session_id == session.id,
+                    SecurityEvent.event_type == evt_type,
+                    SecurityEvent.resolved.is_(False),
+                    SecurityEvent.created_at >= recent_cutoff,
+                )
+                .first()
+            )
+            if not existing_alert and (
+                final_score < previous_score or final_score < stop_th or impossible_travel or token_reused
+            ):
+                summary = ", ".join(
+                    f"{f['label']} ({f['penalty']})" for f in active_factors[:4]
+                )
+                db.add(
+                    SecurityEvent(
+                        severity=sev,
+                        event_type=evt_type,
+                        user_id=user.id,
+                        session_id=session.id,
+                        ip_address=cur_ip[:64],
+                        description=(
+                            f"[{role_name}] {user.username} trust dropped "
+                            f"{previous_score} → {final_score} (stop limit: {stop_th}): {summary}"
+                        )[:500],
+                    )
+                )
 
         # If score dropped below allow threshold compared to previous, invalidate old step-up grace
         if final_score < allow_th and previous_score >= allow_th:
@@ -337,6 +396,8 @@ class TrustEngine:
             "score": final_score,
             "previous_score": previous_score,
             "decision": decision,
+            "stop_threshold": stop_th,
+            "below_stop_limit": final_score < stop_th,
             "device_trusted": device_trusted,
             "impossible_travel": impossible_travel,
             "token_reused": token_reused,

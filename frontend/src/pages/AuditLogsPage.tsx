@@ -10,6 +10,8 @@ export const AuditLogsPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [decision, setDecision] = useState("");
   const [eventType, setEventType] = useState("");
+  const [onlySuspicious, setOnlySuspicious] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
   const loadLogs = async () => {
     if (!token) return;
@@ -17,6 +19,7 @@ export const AuditLogsPage: React.FC = () => {
     if (search.trim()) params.set("search", search.trim());
     if (decision) params.set("decision", decision);
     if (eventType) params.set("event_type", eventType);
+    if (onlySuspicious) params.set("only_suspicious", "true");
     const res = await apiRequest<{ logs: any[] }>(
       `/api/audit/logs?${params.toString()}`,
       { token, simContext }
@@ -27,7 +30,14 @@ export const AuditLogsPage: React.FC = () => {
   useEffect(() => {
     loadLogs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, decision, eventType]);
+  }, [token, decision, eventType, onlySuspicious]);
+
+  useEffect(() => {
+    if (!autoRefresh || !token) return;
+    const t = setInterval(loadLogs, 10000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRefresh, token, decision, eventType, onlySuspicious, search]);
 
   const handleExport = async (format: "csv" | "json") => {
     if (!token) return;
@@ -117,7 +127,30 @@ export const AuditLogsPage: React.FC = () => {
           <option value="STEP_UP_VERIFIED">STEP_UP_VERIFIED</option>
           <option value="SESSION_RESTRICTED">SESSION_RESTRICTED</option>
           <option value="SESSION_TERMINATED">SESSION_TERMINATED</option>
+          <option value="TRUST_THRESHOLD_STOP">TRUST_THRESHOLD_STOP</option>
+          <option value="USER_REGISTER_REQUEST">USER_REGISTER_REQUEST</option>
+          <option value="ADMIN_USER_APPROVED">ADMIN_USER_APPROVED</option>
+          <option value="ADMIN_USER_REJECTED">ADMIN_USER_REJECTED</option>
+          <option value="ADMIN_USER_REVOKED">ADMIN_USER_REVOKED</option>
         </select>
+        <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={onlySuspicious}
+            onChange={(e) => setOnlySuspicious(e.target.checked)}
+            className="rounded border-slate-700 bg-slate-950 text-rose-500"
+          />
+          Suspicious Only
+        </label>
+        <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={autoRefresh}
+            onChange={(e) => setAutoRefresh(e.target.checked)}
+            className="rounded border-slate-700 bg-slate-950 text-cyan-500"
+          />
+          Live (10s)
+        </label>
         <button
           onClick={loadLogs}
           className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
@@ -132,7 +165,7 @@ export const AuditLogsPage: React.FC = () => {
           <thead>
             <tr className="border-b border-slate-800 text-slate-400 bg-slate-900">
               <th className="py-3 px-4">Timestamp</th>
-              <th className="py-3 px-4">User</th>
+              <th className="py-3 px-4">User / Role</th>
               <th className="py-3 px-4">Event Type</th>
               <th className="py-3 px-4">Resource</th>
               <th className="py-3 px-4">Decision</th>
@@ -142,12 +175,24 @@ export const AuditLogsPage: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-slate-800/70">
             {logs.map((row) => (
-              <tr key={row.id} className="hover:bg-slate-800/30">
+              <tr
+                key={row.id}
+                className={
+                  row.is_suspicious
+                    ? "bg-rose-950/20 hover:bg-rose-950/35"
+                    : "hover:bg-slate-800/30"
+                }
+              >
                 <td className="py-2.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   {new Date(row.timestamp).toLocaleString()}
                 </td>
-                <td className="py-2.5 px-4 font-semibold text-slate-50">
-                  {row.username}
+                <td className="py-2.5 px-4">
+                  <p className="font-semibold text-slate-50">
+                    {row.full_name || row.username}
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-mono">
+                    {row.username} • {row.role || "anonymous"}
+                  </p>
                 </td>
                 <td className="py-2.5 px-4 font-mono text-cyan-300">
                   {row.event_type}

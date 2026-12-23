@@ -20,11 +20,19 @@ export interface TrustResult {
   factors: TrustFactor[];
 }
 
+export type UserApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "REVOKED";
+
 export interface UserProfile {
   id: number;
   username: string;
+  full_name?: string;
   email: string;
   role: string;
+  requested_role?: string | null;
+  status?: UserApprovalStatus;
+  registered_ip?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
   permissions: string[];
   is_active: boolean;
   is_locked: boolean;

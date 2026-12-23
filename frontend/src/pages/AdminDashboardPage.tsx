@@ -76,6 +76,7 @@ export const AdminDashboardPage: React.FC = () => {
     average_trust_score: 100,
     unresolved_alerts: 0,
     locked_accounts: 0,
+    pending_requests: 0,
   };
 
   return (
@@ -130,7 +131,7 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Active Sessions</span>
@@ -163,6 +164,16 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <p className="text-3xl font-bold text-rose-400 mt-2">{kpis.locked_accounts}</p>
         </div>
+        <Link
+          to="/admin/manage"
+          className="rounded-xl border border-slate-800 hover:border-amber-500/50 bg-slate-900/70 p-4 transition"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span>Pending Requests</span>
+            <Users className="w-4 h-4 text-amber-400" />
+          </div>
+          <p className="text-3xl font-bold text-amber-400 mt-2">{kpis.pending_requests ?? 0}</p>
+        </Link>
       </div>
 
       {/* Trust Trends Chart */}

@@ -47,6 +47,108 @@ DEFAULT_THRESHOLDS = {
     "terminate_threshold": 20,
 }
 
+# Allowed roles for public self-registration ("Request Access")
+SELF_REGISTER_ROLES = [
+    "it_developer",
+    "technical_support",
+    "developer",
+    "test",
+]
+
+# Per-role trust score policies & automatic stop limits
+ROLE_POLICIES = {
+    "admin": {
+        "label": "Admin",
+        "description": "Full Zero Trust administration, approvals, policies, and all activity logs.",
+        "allow_threshold": 85,
+        "step_up_threshold": 65,
+        "stop_threshold": 40,
+        "allowed_hours": [0, 23],
+        "require_trusted_device": True,
+        "max_failed_attempts": 5,
+    },
+    "it_developer": {
+        "label": "IT Developer",
+        "description": "Internal IT systems, infrastructure automation, and internal engineering docs.",
+        "allow_threshold": 75,
+        "step_up_threshold": 50,
+        "stop_threshold": 30,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": True,
+        "max_failed_attempts": 5,
+    },
+    "technical_support": {
+        "label": "Technical Support",
+        "description": "Employee directory, handbook, and support diagnostics.",
+        "allow_threshold": 70,
+        "step_up_threshold": 45,
+        "stop_threshold": 25,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "developer": {
+        "label": "Developer",
+        "description": "Application development, wiki, and engineering resources.",
+        "allow_threshold": 75,
+        "step_up_threshold": 50,
+        "stop_threshold": 30,
+        "allowed_hours": [8, 21],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "test": {
+        "label": "Test",
+        "description": "Sandbox and QA read-only verification access.",
+        "allow_threshold": 65,
+        "step_up_threshold": 40,
+        "stop_threshold": 20,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "employee": {
+        "label": "Employee",
+        "description": "Standard corporate employee access.",
+        "allow_threshold": 70,
+        "step_up_threshold": 40,
+        "stop_threshold": 20,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "engineer": {
+        "label": "Engineer",
+        "description": "Software and infrastructure engineer.",
+        "allow_threshold": 75,
+        "step_up_threshold": 45,
+        "stop_threshold": 20,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "hr": {
+        "label": "HR",
+        "description": "Human Resources specialist.",
+        "allow_threshold": 75,
+        "step_up_threshold": 45,
+        "stop_threshold": 20,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+    "finance": {
+        "label": "Finance",
+        "description": "Finance and payroll analyst.",
+        "allow_threshold": 70,
+        "step_up_threshold": 45,
+        "stop_threshold": 20,
+        "allowed_hours": [8, 20],
+        "require_trusted_device": False,
+        "max_failed_attempts": 5,
+    },
+}
+
 
 class Config:
     """Application configuration loaded from environment variables."""

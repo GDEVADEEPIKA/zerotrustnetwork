@@ -2,7 +2,7 @@
 
 from backend.auth.service import hash_password
 from backend.auth.totp import decrypt_totp_secret, encrypt_totp_secret, generate_totp_secret
-from backend.config import Config, DEFAULT_THRESHOLDS
+from backend.config import Config, DEFAULT_THRESHOLDS, ROLE_POLICIES
 from backend.extensions import create_all_tables, db_session, init_engine
 from backend.models.identity import (
     Device,
@@ -108,6 +108,35 @@ def seed_database(
                 "Zero Trust security administrator",
                 list(perms_by_code.keys()),
             ),
+            "it_developer": (
+                "IT Developer — internal systems & engineering docs",
+                [
+                    "resource:general:read",
+                    "resource:directory:read",
+                    "resource:eng:read",
+                ],
+            ),
+            "technical_support": (
+                "Technical Support — directory, handbook & diagnostics",
+                [
+                    "resource:general:read",
+                    "resource:directory:read",
+                ],
+            ),
+            "developer": (
+                "Developer — application wiki & engineering access",
+                [
+                    "resource:general:read",
+                    "resource:directory:read",
+                    "resource:eng:read",
+                ],
+            ),
+            "test": (
+                "Test — sandbox QA read-only access",
+                [
+                    "resource:general:read",
+                ],
+            ),
         }
         roles_by_name = {}
         for role_name, (desc, perm_codes) in role_defs.items():
@@ -132,20 +161,22 @@ def seed_database(
 
         # 3. Demo Users + Encrypted MFA Secrets + Trusted Devices
         demo_users = [
-            ("admin", "admin@ztna.local", "admin", "fp-admin-workstation", "Admin SecOps Workstation", "Windows 11 Enterprise"),
-            ("alice", "alice@ztna.local", "employee", "fp-alice-laptop", "Alice Corporate Laptop", "macOS 15.1"),
-            ("bob", "bob@ztna.local", "finance", "fp-bob-laptop", "Bob Finance ThinkPad", "Windows 11 Pro"),
-            ("carol", "carol@ztna.local", "hr", "fp-carol-laptop", "Carol HR MacBook", "macOS 15.0"),
-            ("dave", "dave@ztna.local", "engineer", "fp-dave-laptop", "Dave Linux DevBox", "Ubuntu 24.04 LTS"),
+            ("admin", "admin@ztna.local", "System Administrator", "admin", "fp-admin-workstation", "Admin SecOps Workstation", "Windows 11 Enterprise"),
+            ("alice", "alice@ztna.local", "Alice Employee", "employee", "fp-alice-laptop", "Alice Corporate Laptop", "macOS 15.1"),
+            ("bob", "bob@ztna.local", "Bob Finance", "finance", "fp-bob-laptop", "Bob Finance ThinkPad", "Windows 11 Pro"),
+            ("carol", "carol@ztna.local", "Carol HR", "hr", "fp-carol-laptop", "Carol HR MacBook", "macOS 15.0"),
+            ("dave", "dave@ztna.local", "Dave Engineer", "engineer", "fp-dave-laptop", "Dave Linux DevBox", "Ubuntu 24.04 LTS"),
         ]
-        for username, email, role_name, fp_hash, dev_name, os_info in demo_users:
+        for username, email, full_name, role_name, fp_hash, dev_name, os_info in demo_users:
             user = db.query(User).filter(User.username == username).first()
             if not user:
                 user = User(
                     username=username,
                     email=email,
+                    full_name=full_name,
                     password_hash=demo_pw_hash,
                     role_id=roles_by_name[role_name].id,
+                    status="APPROVED",
                     is_active=True,
                     is_locked=False,
                     failed_attempts=0,
@@ -160,6 +191,8 @@ def seed_database(
                 db.flush()
             else:
                 user.password_hash = demo_pw_hash
+                user.full_name = user.full_name or full_name
+                user.status = "APPROVED"
                 user.is_active = True
                 user.is_locked = False
                 user.failed_attempts = 0
@@ -313,6 +346,13 @@ def seed_database(
                 "ALLOW",
                 0,
                 DEFAULT_THRESHOLDS,
+            ),
+            (
+                "__role_policies__",
+                "Per-role trust score thresholds and automatic stop limits",
+                "ALLOW",
+                1,
+                ROLE_POLICIES,
             ),
             (
                 "finance-business-hours",

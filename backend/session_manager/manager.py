@@ -198,9 +198,11 @@ class ContinuousSessionManager:
             }
 
         score = trust_result["score"]
-        allow_th = int(thresholds.get("allow_threshold", 70))
-        step_up_th = int(thresholds.get("step_up_threshold", 40))
-        term_th = int(thresholds.get("terminate_threshold", 20))
+        role_name = user.role.name if user.role else "employee"
+        role_policy = default_pdp.get_role_policy(db, role_name)
+        allow_th = int(role_policy.get("allow_threshold", thresholds.get("allow_threshold", 70)))
+        step_up_th = int(role_policy.get("step_up_threshold", thresholds.get("step_up_threshold", 40)))
+        term_th = int(role_policy.get("stop_threshold", thresholds.get("terminate_threshold", 20)))
         freshness_sec = int(thresholds.get("step_up_freshness_seconds", 300))
 
         if trust_result.get("impossible_travel"):
@@ -218,22 +220,39 @@ class ContinuousSessionManager:
         reason = "Session healthy."
 
         if score < term_th:
-            if session.status == "RESTRICTED" or trust_result.get("impossible_travel"):
-                AuthService.terminate_session(
-                    db,
-                    session,
-                    f"Severe trust drop ({score} < {term_th}).",
-                    user.username,
-                )
-                return {
-                    "session_status": "TERMINATED",
-                    "action_required": "TERMINATED",
-                    "reason": f"Session terminated due to critical trust score ({score}).",
-                    "trust": trust_result,
-                }
-            session.status = "RESTRICTED"
-            action_required = "STEP_UP"
-            reason = f"Trust score critical ({score}); session restricted."
+            stop_msg = (
+                f"Process stopped by '{role_name}' policy: trust score ({score}) "
+                f"dropped below stop limit ({term_th}). Admin notified."
+            )
+            AuthService.terminate_session(db, session, stop_msg, user.username)
+            AuditService.log_event(
+                db,
+                event_type="TRUST_THRESHOLD_STOP",
+                decision="DENY",
+                username=user.username,
+                user_id=user.id,
+                session_id=session.id,
+                trust_score_before=trust_result["previous_score"],
+                trust_score_after=score,
+                ip_address=context["ip_address"],
+                reason=stop_msg,
+            )
+            AuditService.log_security_event(
+                db,
+                severity="CRITICAL",
+                event_type="TRUST_THRESHOLD_STOP",
+                user_id=user.id,
+                session_id=session.id,
+                ip_address=context["ip_address"],
+                description=stop_msg,
+            )
+            return {
+                "session_status": "TERMINATED",
+                "action_required": "TERMINATED",
+                "stopped_by_policy": True,
+                "reason": stop_msg,
+                "trust": trust_result,
+            }
         elif score < step_up_th:
             if session.status == "RESTRICTED":
                 AuthService.terminate_session(

@@ -6,7 +6,7 @@ import threading
 import time
 from typing import Dict, Tuple
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
 
 Base = declarative_base()
@@ -45,12 +45,36 @@ def get_engine():
     return _engine
 
 
+def _ensure_user_columns():
+    """Add new approval/registration columns to existing DBs cleanly if missing."""
+    if _engine is None:
+        return
+    insp = inspect(_engine)
+    if "users" not in insp.get_table_names():
+        return
+    existing = {c["name"] for c in insp.get_columns("users")}
+    ddl = {
+        "full_name": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "requested_role_id": "INTEGER NULL",
+        "status": "VARCHAR(20) NOT NULL DEFAULT 'APPROVED'",
+        "registered_ip": "VARCHAR(64) NULL",
+        "reviewed_by": "INTEGER NULL",
+        "reviewed_at": "DATETIME NULL",
+        "rejection_reason": "VARCHAR(500) NULL",
+    }
+    with _engine.begin() as conn:
+        for col_name, col_type in ddl.items():
+            if col_name not in existing:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
+
+
 def create_all_tables():
-    """Create all ORM-mapped tables."""
+    """Create all ORM-mapped tables and apply lightweight column upgrades."""
     import backend.models  # noqa: F401
     if _engine is None:
         raise RuntimeError("Database engine not initialized.")
     Base.metadata.create_all(bind=_engine)
+    _ensure_user_columns()
 
 
 @contextmanager

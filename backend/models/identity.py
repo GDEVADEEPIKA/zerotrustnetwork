@@ -35,7 +35,7 @@ class Role(Base):
         back_populates="roles",
         lazy="joined",
     )
-    users = relationship("User", back_populates="role")
+    users = relationship("User", foreign_keys="User.role_id", back_populates="role")
 
 
 class Permission(Base):
@@ -68,8 +68,15 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(80), nullable=False, unique=True, index=True)
     email = Column(String(160), nullable=False, unique=True)
+    full_name = Column(String(120), nullable=False, default="")
     password_hash = Column(String(255), nullable=False)
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=False)
+    requested_role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
+    status = Column(String(20), nullable=False, default="APPROVED", index=True)
+    registered_ip = Column(String(64), nullable=True)
+    reviewed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(String(500), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     is_locked = Column(Boolean, nullable=False, default=False)
     failed_attempts = Column(Integer, nullable=False, default=0)
@@ -82,7 +89,9 @@ class User(Base):
     baseline_lon = Column(Float, nullable=False, default=77.5946)
     created_at = Column(DateTime, nullable=False, default=utcnow)
 
-    role = relationship("Role", back_populates="users", lazy="joined")
+    role = relationship("Role", foreign_keys=[role_id], back_populates="users", lazy="joined")
+    requested_role = relationship("Role", foreign_keys=[requested_role_id], lazy="joined")
+    reviewer = relationship("User", remote_side=[id], foreign_keys=[reviewed_by])
     mfa_secret = relationship(
         "MfaSecret",
         back_populates="user",

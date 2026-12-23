@@ -17,8 +17,8 @@ from backend.auth.totp import (
     generate_totp_secret,
     verify_totp_with_replay_check,
 )
-from backend.config import Config
-from backend.models.identity import Device, MfaSecret, User, utcnow
+from backend.config import Config, SELF_REGISTER_ROLES
+from backend.models.identity import Device, MfaSecret, Role, User, utcnow
 from backend.models.telemetry import ContextEvent, UserSession
 
 
@@ -141,20 +141,152 @@ class AuthService:
         return locked_now
 
     @staticmethod
+    def register_user(
+        db: Session,
+        *,
+        full_name: str,
+        username: str,
+        email: str,
+        password: str,
+        requested_role: str,
+        context: Dict[str, Any],
+    ) -> Tuple[Dict[str, Any], int]:
+        """Create a PENDING user access request awaiting administrator approval."""
+        ip_address = context.get("ip_address", "")
+        if requested_role not in SELF_REGISTER_ROLES:
+            return {
+                "error": f"Role '{requested_role}' is not allowed for self-registration.",
+                "allowed_roles": SELF_REGISTER_ROLES,
+            }, 400
+
+        if db.query(User).filter(User.username == username).first():
+            return {"error": "Username is already taken."}, 409
+        if db.query(User).filter(User.email == email).first():
+            return {"error": "Email address is already registered."}, 409
+
+        role = db.query(Role).filter(Role.name == requested_role).first()
+        if not role:
+            return {"error": f"Role '{requested_role}' does not exist."}, 400
+
+        user = User(
+            username=username,
+            email=email,
+            full_name=full_name,
+            password_hash=hash_password(password),
+            role_id=role.id,
+            requested_role_id=role.id,
+            status="PENDING",
+            registered_ip=ip_address[:64],
+            is_active=False,
+            is_locked=False,
+            failed_attempts=0,
+            normal_hours_start=8,
+            normal_hours_end=20,
+            baseline_ip=ip_address[:64] or "127.0.0.1",
+        )
+        db.add(user)
+        db.flush()
+
+        AuditService.log_event(
+            db,
+            event_type="USER_REGISTER_REQUEST",
+            decision="STEP-UP",
+            username=username,
+            user_id=user.id,
+            ip_address=ip_address,
+            reason=f"Access request submitted for '{full_name}' ({email}) requesting role '{requested_role}'.",
+            metadata={"requested_role": requested_role, "full_name": full_name, "email": email},
+        )
+        AuditService.log_security_event(
+            db,
+            severity="HIGH",
+            event_type="USER_ACCESS_REQUEST",
+            user_id=user.id,
+            ip_address=ip_address,
+            description=(
+                f"New access request from {full_name} ({username}, {email}) "
+                f"for role '{requested_role}'. Approval required."
+            ),
+        )
+        return {
+            "message": "Access request submitted. An administrator must approve your account before you can sign in.",
+            "status": "PENDING",
+            "user": AuthService.serialize_user(user),
+        }, 201
+
+    @staticmethod
     def login_password_step(
         db: Session, username: str, password: str, context: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], int]:
         user = db.query(User).filter(User.username == username).first()
         ip_address = context.get("ip_address", "")
 
-        if not user or not user.is_active:
+        if not user:
             AuditService.log_event(
                 db,
                 event_type="LOGIN_FAILED",
                 decision="DENY",
                 username=username,
                 ip_address=ip_address,
-                reason="Invalid credentials or inactive account.",
+                reason="Invalid credentials (unknown user).",
+            )
+            return {"error": "Invalid username or password."}, 401
+
+        user_status = (user.status or "APPROVED").upper()
+        if user_status == "PENDING":
+            AuditService.log_event(
+                db,
+                event_type="LOGIN_BLOCKED_PENDING",
+                decision="DENY",
+                username=user.username,
+                user_id=user.id,
+                ip_address=ip_address,
+                reason="Login blocked: account is still PENDING admin approval.",
+            )
+            return {
+                "error": "Your access request is still PENDING administrator approval.",
+                "status": "PENDING",
+            }, 403
+        if user_status == "REJECTED":
+            reason = user.rejection_reason or "Request rejected by administrator."
+            AuditService.log_event(
+                db,
+                event_type="LOGIN_BLOCKED_REJECTED",
+                decision="DENY",
+                username=user.username,
+                user_id=user.id,
+                ip_address=ip_address,
+                reason=f"Login blocked: account REJECTED ({reason}).",
+            )
+            return {
+                "error": f"Your access request was REJECTED: {reason}",
+                "status": "REJECTED",
+            }, 403
+        if user_status == "REVOKED":
+            reason = user.rejection_reason or "Access revoked by administrator."
+            AuditService.log_event(
+                db,
+                event_type="LOGIN_BLOCKED_REVOKED",
+                decision="DENY",
+                username=user.username,
+                user_id=user.id,
+                ip_address=ip_address,
+                reason=f"Login blocked: account REVOKED ({reason}).",
+            )
+            return {
+                "error": f"Your account access has been REVOKED: {reason}",
+                "status": "REVOKED",
+            }, 403
+
+        if not user.is_active:
+            AuditService.log_event(
+                db,
+                event_type="LOGIN_FAILED",
+                decision="DENY",
+                username=username,
+                user_id=user.id,
+                ip_address=ip_address,
+                reason="Inactive account.",
             )
             return {"error": "Invalid username or password."}, 401
 
@@ -268,8 +400,8 @@ class AuthService:
         user = db.query(User).filter(User.id == user_id).first()
         ip_address = context.get("ip_address", "")
 
-        if not user or not user.is_active:
-            return {"error": "User not found or inactive."}, 401
+        if not user or not user.is_active or (user.status or "APPROVED").upper() != "APPROVED":
+            return {"error": "User not found, inactive, or not approved."}, 401
 
         if AuthService._is_user_locked(user):
             return {
@@ -503,7 +635,13 @@ class AuthService:
             "id": user.id,
             "username": user.username,
             "email": user.email,
+            "full_name": user.full_name or user.username,
             "role": user.role.name if user.role else "employee",
+            "requested_role": user.requested_role.name if user.requested_role else None,
+            "status": (user.status or "APPROVED").upper(),
+            "registered_ip": user.registered_ip,
+            "reviewed_at": user.reviewed_at.isoformat() + "Z" if user.reviewed_at else None,
+            "rejection_reason": user.rejection_reason,
             "permissions": sorted(perms),
             "is_active": user.is_active,
             "is_locked": user.is_locked,

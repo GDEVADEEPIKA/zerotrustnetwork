@@ -22,9 +22,33 @@ def validate_email(email: Any) -> Tuple[bool, str]:
     return True, email.strip().lower()
 
 
+def validate_full_name(name: Any) -> Tuple[bool, str]:
+    if not isinstance(name, str):
+        return False, "Full name is required."
+    clean = " ".join(name.strip().split())
+    if len(clean) < 2 or len(clean) > 120:
+        return False, "Full name must be between 2 and 120 characters."
+    return True, clean
+
+
 def validate_password_strength(password: Any) -> Tuple[bool, str]:
     if not isinstance(password, str) or len(password) < 8 or len(password) > 128:
         return False, "Password must be between 8 and 128 characters."
+    return True, password
+
+
+def validate_registration_password(password: Any) -> Tuple[bool, str]:
+    """Strict password policy for self-registration requests."""
+    if not isinstance(password, str) or len(password) < 8 or len(password) > 128:
+        return False, "Password must be between 8 and 128 characters."
+    if not re.search(r"[A-Z]", password):
+        return False, "Password must include at least one uppercase letter."
+    if not re.search(r"[a-z]", password):
+        return False, "Password must include at least one lowercase letter."
+    if not re.search(r"\d", password):
+        return False, "Password must include at least one number."
+    if not re.search(r"[^A-Za-z0-9]", password):
+        return False, "Password must include at least one special character."
     return True, password
 
 
